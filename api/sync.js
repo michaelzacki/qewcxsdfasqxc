@@ -93,20 +93,20 @@ export default async function handler(req, res) {
           .select('steam_id, mmr, name')
           .order('mmr', { ascending: false })
           .limit(10);
-          
+
         let leaderboard = [];
         if (topPlayers && !lbError) {
           leaderboard = topPlayers.map((p, index) => ({
-             steam_id: p.steam_id,
-             mmr: p.mmr || 0,
-             placement: index + 1
+            steam_id: p.steam_id,
+            mmr: p.mmr || 0,
+            placement: index + 1
           }));
         }
 
         let my_rewards = [];
         let permanent_rewards = [];
         let pending_items = [];
-        
+
         if (steamId) {
           const { data: myData } = await supabase.from('players').select('permanent_rewards, pending_items').eq('steam_id', steamId).single();
           if (myData) {
@@ -137,10 +137,10 @@ export default async function handler(req, res) {
       const seasonIdStr = url.searchParams.get('season_id');
       if (!seasonIdStr) return res.status(400).json({ error: 'season_id required' });
       const { data: pastData } = await supabase.from('past_seasons').select('leaderboard').eq('season_id', parseInt(seasonIdStr)).single();
-      
+
       let returnObj = {};
       if (pastData && pastData.leaderboard) {
-         returnObj = pastData.leaderboard;
+        returnObj = pastData.leaderboard;
       }
       return res.status(200).json(returnObj);
     }
@@ -188,10 +188,15 @@ export default async function handler(req, res) {
       }
     }
 
-    if (action === 'talisman_meta' || action === 'armor_meta') {
+    if (action === 'talisman_meta' || action === 'armor_meta' || action === 'consumable_meta' || action === 'spell_meta') {
       try {
-        const view = action === 'talisman_meta' ? 'v_talisman_meta' : 'v_armor_meta';
-        const { data, error } = await supabase.from(view).select('*').limit(100);
+        const viewMap = {
+          talisman_meta: 'v_talisman_meta',
+          armor_meta: 'v_armor_meta',
+          consumable_meta: 'v_consumable_meta',
+          spell_meta: 'v_spell_meta'
+        };
+        const { data, error } = await supabase.from(viewMap[action]).select('*').limit(100);
         if (error) throw error;
         return res.status(200).json({ data: data || [] });
       } catch (error) {
@@ -293,7 +298,7 @@ export default async function handler(req, res) {
       let isOldSeason = false;
 
       if (currentSeason && season_id !== undefined && parseInt(season_id) !== currentSeason.season_id) {
-         isOldSeason = true;
+        isOldSeason = true;
       }
 
       if (!isOldSeason) {
@@ -343,7 +348,7 @@ export default async function handler(req, res) {
       p.stats = data.stats ?? p.stats;
 
       let hasChanges = (data.is_session_end || data.clear_pending_items || p.kills !== oldKills || p.deaths !== oldDeaths || p.assists !== oldAssists || p.damage_dealt !== oldDamage || p.damage_taken !== oldDamageTaken || p.phantom_hits !== oldPhantom || oldMmr !== p.mmr);
-      
+
       if (hasChanges || !pData) {
         await supabase.from('players').upsert(p);
       }
