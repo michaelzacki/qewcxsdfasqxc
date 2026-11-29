@@ -145,6 +145,75 @@ export default async function handler(req, res) {
       return res.status(200).json(returnObj);
     }
 
+    // --- NEW ANALYTICS ENDPOINTS FOR EXTERNAL WEB APP ---
+    if (action === 'weapon_tierlist') {
+      try {
+        const weekly = url.searchParams.get('weekly') === '1';
+        const seasonId = url.searchParams.get('season_id');
+        const weekStart = url.searchParams.get('week_start');
+        const view = weekly ? 'v_weapon_tierlist_weekly' : 'v_weapon_tierlist';
+        let q = supabase.from(view).select('*').limit(100);
+        if (seasonId) q = q.eq('season_id', parseInt(seasonId));
+        if (weekly && weekStart) q = q.eq('week_start', weekStart);
+        const { data, error } = await q;
+        if (error) throw error;
+        return res.status(200).json({ data: data || [] });
+      } catch (error) {
+        return res.status(500).json({ error: 'Weapon tierlist read error', details: error.message });
+      }
+    }
+
+    if (action === 'weekly_setups') {
+      try {
+        const weekStart = url.searchParams.get('week_start');
+        const role = url.searchParams.get('role');
+        let q = supabase.from('v_best_weekly_setups').select('*').limit(50);
+        if (weekStart) q = q.eq('week_start', weekStart);
+        if (role) q = q.eq('role', role);
+        const { data, error } = await q;
+        if (error) throw error;
+        return res.status(200).json({ data: data || [] });
+      } catch (error) {
+        return res.status(500).json({ error: 'Weekly setups read error', details: error.message });
+      }
+    }
+
+    if (action === 'invader_tierlist') {
+      try {
+        const { data, error } = await supabase.from('v_invader_tierlist').select('*').limit(100);
+        if (error) throw error;
+        return res.status(200).json({ data: data || [] });
+      } catch (error) {
+        return res.status(500).json({ error: 'Invader tierlist read error', details: error.message });
+      }
+    }
+
+    if (action === 'talisman_meta' || action === 'armor_meta') {
+      try {
+        const view = action === 'talisman_meta' ? 'v_talisman_meta' : 'v_armor_meta';
+        const { data, error } = await supabase.from(view).select('*').limit(100);
+        if (error) throw error;
+        return res.status(200).json({ data: data || [] });
+      } catch (error) {
+        return res.status(500).json({ error: 'Equipment meta read error', details: error.message });
+      }
+    }
+
+    if (action === 'player_equipment') {
+      try {
+        const steamId = url.searchParams.get('steam_id');
+        if (!steamId) return res.status(400).json({ error: 'steam_id required' });
+        const { data, error } = await supabase
+          .from('v_player_equipment_profile')
+          .select('*')
+          .eq('steam_id', steamId);
+        if (error) throw error;
+        return res.status(200).json({ data: data || [] });
+      } catch (error) {
+        return res.status(500).json({ error: 'Player equipment read error', details: error.message });
+      }
+    }
+
     try {
       const { data: players, error } = await supabase.from('players').select('*');
       if (error) throw error;
