@@ -801,13 +801,13 @@
           sbGet(`v_best_weekly_setups?${q}&select=*&limit=50`)
         ]);
         const bundle = {
-          weaponTierlist:       (wtRes.status  === "fulfilled" && Array.isArray(wtRes.value))  ? wtRes.value  : [],
+          weaponTierlist: (wtRes.status === "fulfilled" && Array.isArray(wtRes.value)) ? wtRes.value : [],
           weaponTierlistWeekly: (wtwRes.status === "fulfilled" && Array.isArray(wtwRes.value)) ? wtwRes.value : [],
-          talismanMeta:         (tmRes.status  === "fulfilled" && Array.isArray(tmRes.value))  ? tmRes.value  : [],
-          armorMeta:            (amRes.status  === "fulfilled" && Array.isArray(amRes.value))  ? amRes.value  : [],
-          consumableMeta:       (cmRes.status  === "fulfilled" && Array.isArray(cmRes.value))  ? cmRes.value  : [],
-          spellMeta:            (smRes.status  === "fulfilled" && Array.isArray(smRes.value))  ? smRes.value  : [],
-          weeklySetups:         (wsRes.status  === "fulfilled" && Array.isArray(wsRes.value))  ? wsRes.value  : []
+          talismanMeta: (tmRes.status === "fulfilled" && Array.isArray(tmRes.value)) ? tmRes.value : [],
+          armorMeta: (amRes.status === "fulfilled" && Array.isArray(amRes.value)) ? amRes.value : [],
+          consumableMeta: (cmRes.status === "fulfilled" && Array.isArray(cmRes.value)) ? cmRes.value : [],
+          spellMeta: (smRes.status === "fulfilled" && Array.isArray(smRes.value)) ? smRes.value : [],
+          weeklySetups: (wsRes.status === "fulfilled" && Array.isArray(wsRes.value)) ? wsRes.value : []
         };
         state.seasonalCache[sid] = bundle;
         return bundle;
@@ -839,7 +839,17 @@
           }));
           state.players = list;
           state.playersById = {};
-          for (const p of list) state.playersById[p.steam_id] = p;
+          for (const p of list) {
+            state.playersById[p.steam_id] = p;
+            // Instant 0ms hydration if Supabase already cached Steam persona/avatar on players row
+            if (p.steam_id && (p.steam_name || p.steam_avatar) && !state.steamProfiles[p.steam_id]) {
+              state.steamProfiles[p.steam_id] = {
+                persona_name: p.steam_name || "",
+                avatar: p.steam_avatar || "",
+                avatar_medium: p.steam_avatar || ""
+              };
+            }
+          }
         }
 
         if (seasonRes.status === "fulfilled" && seasonRes.value?.season) {
@@ -1738,6 +1748,7 @@
         state.seasonalCache = {};
         state.playerEquipCache = {};
         state.playerSetupsCache = {};
+        state.steamProfilesRequested = {};
         await loadCoreData();
         render();
         toast("DATA REFRESHED");
