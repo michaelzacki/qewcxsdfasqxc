@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-const ADMIN_SECRET = process.env.ADMIN_SECRET_KEY;
+const VALID_ADMIN_SECRETS = [process.env.ADMIN_SECRET_KEY, process.env.ADMIN_PASSWORD].filter(Boolean);
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const adminSecret = req.headers['x-admin-secret'];
-  if (!adminSecret || adminSecret !== ADMIN_SECRET) {
+  if (!adminSecret || VALID_ADMIN_SECRETS.length === 0 || !VALID_ADMIN_SECRETS.includes(adminSecret)) {
     return res.status(401).json({ error: 'UNAUTHORIZED: Hatalı Admin Şifresi' });
   }
 
@@ -44,7 +44,7 @@ export default async function handler(req, res) {
 
   const { error } = await supabase.from('licenses').insert(licenseData);
   if (error) {
-     return res.status(500).json({ error: 'Veritabanı hatası', details: error.message });
+    return res.status(500).json({ error: 'Veritabanı hatası', details: error.message });
   }
 
   return res.status(200).json({
