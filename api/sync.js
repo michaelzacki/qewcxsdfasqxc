@@ -136,7 +136,7 @@ export default async function handler(req, res) {
     if (action === 'past_season') {
       const seasonIdStr = url.searchParams.get('season_id');
       if (!seasonIdStr) return res.status(400).json({ error: 'season_id required' });
-      const { data: pastData } = await supabase.from('past_seasons').select('leaderboard').eq('season_id', parseInt(seasonIdStr)).single();
+      const { data: pastData } = await supabase.from('past_seasons').select('leaderboard').eq('season_id', parseInt(seasonIdStr)).maybeSingle();
 
       let returnObj = {};
       if (pastData && pastData.leaderboard) {
