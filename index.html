@@ -819,7 +819,7 @@
           apiGet("sync?action=season"),
           apiGet("events?action=get_live_players"),
           apiGet("events?action=get_bounties"),
-          sbGet("kill_feed?select=*&order=created_at.desc&limit=40"),
+          apiGet("events?action=get_killfeed"),
           sbGet("v_invader_tierlist?select=*&limit=100")
         ]);
 
@@ -861,7 +861,9 @@
         if (bountyRes.status === "fulfilled") {
           state.bounties = bountyRes.value?.bounties || [];
         }
-        if (kfRes.status === "fulfilled" && Array.isArray(kfRes.value)) state.killFeed = kfRes.value;
+        if (kfRes.status === "fulfilled") {
+          state.killFeed = Array.isArray(kfRes.value) ? kfRes.value : (kfRes.value?.kills || []);
+        }
         if (invRes.status === "fulfilled" && Array.isArray(invRes.value)) state.invaderTierlist = invRes.value;
 
         const curSid = getActiveSeasonId();
@@ -1653,6 +1655,19 @@
         document.querySelectorAll("tr.clickable").forEach(tr => tr.addEventListener("click", () => go(`#player/${tr.dataset.steam}`)));
       }
 
+      function fmtEventTime(raw) {
+        if (raw === null || raw === undefined || raw === "") return "-";
+        const num = Number(raw);
+        if (!Number.isNaN(num) && num > 1000000000) {
+          const d = new Date(num < 1e12 ? num * 1000 : num);
+          if (!Number.isNaN(d.getTime())) {
+            const pad = (n) => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+          }
+        }
+        return String(raw).replace("T", " ").slice(0, 19);
+      }
+
       function renderLive() {
         document.getElementById("app").innerHTML = `
       <div class="grid-2">
@@ -1687,19 +1702,36 @@
         </div>
 
         <div class="panel">
-          <div class="panel-head"><span>ACTIVE BOUNTIES</span><span class="mute">${state.bounties.length} ACTIVE</span></div>
+          <div class="panel-head"><span>ACTIVE BOUNTIES (LAST 3H)</span><span class="mute">${state.bounties.length} ACTIVE</span></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Bounty ID</th><th>Host / Targets</th><th class="num">Reward</th></tr></thead>
+              <thead><tr><th>Host / Targets</th><th>Progress</th><th class="num">Reward</th></tr></thead>
               <tbody>
                 ${state.bounties.length === 0
             ? `<tr><td colspan="3" class="empty">NO ACTIVE BOUNTIES</td></tr>`
-            : state.bounties.map(b => `
+            : state.bounties.map(b => {
+              const total = (b.member_steam_ids || b.members || []).length;
+              const killed = (b.killed_members || []).length;
+              const memberList = (b.members || []).map(m => {
+                const isDead = (b.killed_members || []).includes(String(m.steam_id));
+                return isDead ? `<s>${esc(m.name || m.steam_id)}</s>` : esc(m.name || m.steam_id);
+              }).join(", ");
+              const statusTag = b.completed ? `<span class="tag hi">COMPLETED</span>` : `<span class="tag">${killed}/${total}</span>`;
+              let remStr = "";
+              if (b.created_at) {
+                const remMs = (3 * 60 * 60 * 1000) - (Date.now() - Number(b.created_at));
+                if (remMs > 0) remStr = `${Math.floor(remMs / 3600000)}h ${Math.floor((remMs % 3600000) / 60000)}m left`;
+              }
+              return `
                       <tr>
-                        <td class="mono mute">${esc(b.bounty_id || b.id)}</td>
-                        <td>${esc(b.host_name || b.target_name || "Gank Squad")}</td>
+                        <td>
+                          <b>${esc(b.host_name || b.target_name || "Gank Squad")}</b>
+                          ${memberList ? `<div class="mono mute" style="font-size:10px">${memberList}</div>` : ""}
+                        </td>
+                        <td class="mono">${statusTag}${remStr && !b.completed ? `<div class="mute" style="font-size:10px">${esc(remStr)}</div>` : ""}</td>
                         <td class="num"><b>+${fmtNum(b.reward || b.mmr_reward || 0)} MMR</b></td>
-                      </tr>`).join("")}
+                      </tr>`;
+            }).join("")}
               </tbody>
             </table>
           </div>
@@ -1710,14 +1742,14 @@
         <div class="panel-head"><span>RECENT KILL FEED</span><span class="mute">${state.killFeed.length} EVENTS</span></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th style="width:150px">Time</th><th>Killer</th><th>Victim</th><th>Weapon</th></tr></thead>
+            <thead><tr><th style="width:165px">Time</th><th>Killer</th><th>Victim</th><th>Weapon</th></tr></thead>
             <tbody>
               ${state.killFeed.length === 0
             ? `<tr><td colspan="4" class="empty">NO RECENT KILL FEED EVENTS</td></tr>`
             : state.killFeed.map(k => `
                     <tr>
-                      <td class="mono mute">${esc((k.created_at || "").replace("T", " ").slice(0, 19))}</td>
-                      <td><b>${esc(k.killer_name || k.killer || "-")}</b></td>
+                      <td class="mono mute">${esc(fmtEventTime(k.created_at))}</td>
+                      <td><b>${esc(k.killer_name || k.killer || "-")}</b> ${k.is_mod_user ? `<span class="tag hi">MOD</span>` : ""}</td>
                       <td class="dim">${esc(k.victim_name || k.victim || "-")}</td>
                       <td class="mono dim">${esc(k.weapon_name || k.weapon || "-")}</td>
                     </tr>`).join("")}
