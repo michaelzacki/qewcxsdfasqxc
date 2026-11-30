@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ER PVP STATS // LEADERBOARD & META</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      border-radius: 0 !important;
+    }
+
+    :root {
+      --bg: #0a0a0a;
+      --bg-panel: #111111;
+      --bg-head: #181818;
+      --bg-row: #121212;
+      --bg-alt: #161616;
+      --bg-hover: #202020;
+      --border: #2b2b2b;
+      --border-hi: #4a4a4a;
+      --text: #ededed;
+      --text-dim: #999999;
+      --text-mute: #666666;
+      --inv-bg: #ededed;
+      --inv-fg: #0a0a0a;
+      --mono: "Consolas", "SFMono-Regular", "Liberation Mono", "Courier New", monospace;
+      --sans: "Segoe UI", Tahoma, Verdana, Arial, sans-serif;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 16px 40px;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+
+    .brand {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      color: var(--text);
+    }
+
+    .brand span {
+      color: var(--text-mute);
+      font-weight: 400;
+    }
+
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .nav-btn,
+    .btn {
+      background: var(--bg-head);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .nav-btn:hover,
+    .btn:hover {
+      color: var(--text);
+      border-color: var(--border-hi);
+      background: var(--bg-hover);
+    }
+
+    .nav-btn.active,
+    .btn.active {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border-color: var(--inv-bg);
+      font-weight: 700;
+    }
+
+    /* STATUS STRIP */
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-head);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      margin-bottom: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .status-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .status-items b {
+      color: var(--text);
+    }
+
+    /* PANELS & HEADERS */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-head);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .panel-body {
+      padding: 10px;
+    }
+
+    /* CONTROLS */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    input[type="text"],
+    select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+
+    input[type="text"]:focus,
+    select:focus {
+      border-color: var(--text-dim);
+    }
+
+    input::placeholder {
+      color: var(--text-mute);
+    }
+
+    /* TABLES */
+    .steam-cell {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .steam-avatar {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      object-fit: cover;
+      border: 1px solid var(--border-hi);
+      background: #141414;
+      display: block;
+    }
+
+    .steam-avatar-lg {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      object-fit: cover;
+      border: 1px solid var(--border-hi);
+      background: #141414;
+      display: block;
+    }
+
+    .steam-avatar-ph {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      border: 1px solid var(--border);
+      background: #141414;
+      color: var(--text-mute);
+      font-family: var(--mono);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .steam-avatar-ph.lg {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      font-size: 14px;
+    }
+
+    .steam-meta {
+      min-width: 0;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    thead th {
+      background: var(--bg-head);
+      color: var(--text-dim);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border-hi);
+      border-right: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th:last-child {
+      border-right: none;
+    }
+
+    thead th.sortable {
+      cursor: pointer;
+    }
+
+    thead th.sortable:hover {
+      color: var(--text);
+      background: var(--bg-hover);
+    }
+
+    thead th.sorted {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    tbody tr {
+      background: var(--bg-row);
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody tr:nth-child(even) {
+      background: var(--bg-alt);
+    }
+
+    tbody tr.clickable {
+      cursor: pointer;
+    }
+
+    tbody tr.clickable:hover {
+      background: var(--bg-hover);
+    }
+
+    tbody td {
+      padding: 6px 9px;
+      border-right: 1px solid #1e1e1e;
+      vertical-align: middle;
+    }
+
+    tbody td:last-child {
+      border-right: none;
+    }
+
+    .num {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th.num {
+      text-align: right;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dim {
+      color: var(--text-dim);
+    }
+
+    .mute {
+      color: var(--text-mute);
+    }
+
+    /* TAGS & BADGES */
+    .tag {
+      display: inline-block;
+      border: 1px solid var(--border-hi);
+      background: var(--bg-head);
+      color: var(--text-dim);
+      padding: 1px 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .tag.hi {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border-color: var(--inv-bg);
+      font-weight: 700;
+    }
+
+    /* GRID HELPERS */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stat-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 9px 11px;
+    }
+
+    .stat-box .lbl {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-mute);
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+
+    .stat-box .val {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .stat-box .sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* MONOCHROME BAR */
+    .bar-row {
+      display: grid;
+      grid-template-columns: 92px 1fr 82px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: #d4d4d4;
+    }
+
+    .notice {
+      background: var(--bg-head);
+      border: 1px solid var(--border-hi);
+      border-left: 3px solid var(--text);
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      margin: 8px 10px;
+    }
+
+    .empty {
+      padding: 24px 12px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-mute);
+    }
+
+    .tier-cell {
+      font-family: var(--mono);
+      font-weight: 700;
+      text-align: center;
+      width: 44px;
+    }
+
+    .tier-S {
+      background: #ededed;
+      color: #0a0a0a;
+    }
+
+    .tier-A {
+      background: #303030;
+      color: #ededed;
+    }
+
+    .tier-B {
+      background: #1c1c1c;
+      color: #bdbdbd;
+    }
+
+    .tier-C {
+      background: #121212;
+      color: #777777;
+    }
+
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 1px solid var(--inv-bg);
+      padding: 7px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: none;
+      z-index: 999;
+    }
+
+    footer {
+      margin-top: 20px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-mute);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">ER::PVP_STATS <span>// PUBLIC TRACKER</span></div>
+      <nav class="nav" id="mainNav">
+        <button class="nav-btn" data-route="leaderboard">Leaderboard</button>
+        <button class="nav-btn" data-route="weapons">Meta Tierlist</button>
+        <button class="nav-btn" data-route="setups">Weekly Setups</button>
+        <button class="nav-btn" data-route="invaders">Invaders</button>
+        <button class="nav-btn" data-route="live">Live World</button>
+      </nav>
+    </header>
+
+    <div class="status-strip">
+      <div class="status-items" id="statusStrip">
+        <span>SEASON: <b id="stSeason">--</b></span>
+        <span>ENDS: <b id="stEnds">--</b></span>
+        <span>PLAYERS: <b id="stPlayers">--</b></span>
+        <span>LIVE NOW: <b id="stLive">--</b></span>
+        <span>SYNC: <b id="stTime">--</b></span>
+      </div>
+      <div>
+        <button class="btn" id="btnRefresh">REFRESH</button>
+      </div>
+    </div>
+
+    <main id="app">
+      <div class="panel">
+        <div class="empty">LOADING DATA...</div>
+      </div>
+    </main>
+
+    <footer>
+      <span>CLICK ANY PLAYER ROW FOR FULL PROFILE</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const VERCEL_BASE = "https://qewcxsdfasqxc.vercel.app/api";
+      const SUPABASE_URL = "https://elrcrxfahecxvxjnktwe.supabase.co/rest/v1";
+      const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVscmNyeGZhaGVjeHZ4am5rdHdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkzOTkwODMsImV4cCI6MjEwNDk3NTA4M30.sUHjWO6oOo4rqa2axYjtIiJkiyurLIhJ9GEgO58tcqE";
+
+      const AFFINITIES = {
+        0: "Standard", 100: "Heavy", 200: "Keen", 300: "Quality",
+        400: "Fire", 500: "Flame Art", 600: "Lightning", 700: "Sacred",
+        800: "Magic", 900: "Cold", 1000: "Poison", 1100: "Blood", 1200: "Occult"
+      };
+
+      const state = {
+        route: "leaderboard",
+        param: "",
+        season: null,
+        selectedSeason: "current",
+        pastSeasonPlayers: {},
+        players: [],
+        playersById: {},
+        livePlayers: [],
+        bounties: [],
+        killFeed: [],
+        weaponTierlist: [],
+        weaponTierlistWeekly: [],
+        talismanMeta: [],
+        armorMeta: [],
+        consumableMeta: [],
+        spellMeta: [],
+        weeklySetups: [],
+        invaderTierlist: [],
+        itemLookup: { weapons: {}, armors: {}, talismans: {} },
+        // UI filter state
+        lbSearch: "",
+        lbSortKey: "mmr",
+        lbSortDir: -1,
+        metaTab: "weapons",      // weapons | talismans | armors | consumables | spells
+        metaScope: "season",     // season | weekly
+        metaSeason: "current",
+        metaSearch: "",
+        metaAffinity: "all",
+        setupRole: "all",
+        setupSeason: "current",
+        seasonalCache: {},
+        playerEquipCache: {},
+        playerSetupsCache: {},
+        steamProfiles: {},
+        steamProfilesRequested: {}
+      };
+
+      // --- UTILS ---
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+
+      const fmtNum = (n) => Number(n || 0).toLocaleString("en-US");
+      const fmtKd = (k, d) => ((Number(k || 0)) / Math.max(Number(d || 0), 1)).toFixed(2);
+      const fmtDur = (sec) => {
+        sec = Number(sec || 0);
+        if (sec >= 3600) return `${(sec / 3600).toFixed(1)}h`;
+        if (sec >= 60) return `${Math.floor(sec / 60)}m`;
+        return `${sec}s`;
+      };
+
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => { el.style.display = "none"; }, 2200);
+      }
+
+      function copyText(text, label) {
+        navigator.clipboard.writeText(text).then(() => toast(label || "COPIED")).catch(() => toast("COPY FAILED"));
+      }
+
+      function isEmptyWeapon(id) {
+        id = Number(id || 0);
+        return id === 0 || id === 0xFFFFFFFF || id === 110000;
+      }
+      function isEmptyArmor(id) {
+        id = Number(id || 0);
+        if (id === 0 || id === 0xFFFFFFFF) return true;
+        const s = id & 0x0FFFFFFF;
+        return s === 10000 || s === 10100 || s === 10200 || s === 10300;
+      }
+      function isEmptyTalisman(id) {
+        id = Number(id || 0);
+        return id === 0 || id === 0xFFFFFFFF;
+      }
+
+      function normalizeWeapon(rawId) {
+        const s = (Number(rawId || 0) >>> 0) & 0x0FFFFFFF;
+        const upgrade = s % 100;
+        const noUpg = s - upgrade;
+        const baseId = Math.floor(noUpg / 10000) * 10000;
+        let aff = noUpg - baseId;
+        if (aff < 0 || aff > 1200 || aff % 100 !== 0) aff = 0;
+        return { baseId, affinity: aff, upgrade };
+      }
+
+      function resolveName(cat, rawId, explicitAffinity = null) {
+        const id = Number(rawId || 0);
+        if (cat === "weapon") {
+          const { baseId, affinity } = explicitAffinity !== null ? { baseId: id, affinity: explicitAffinity } : normalizeWeapon(id);
+          const baseName = state.itemLookup.weapons[baseId] || `Weapon #${baseId}`;
+          const affName = AFFINITIES[affinity] || "";
+          return (affinity > 0 && affName && !baseName.startsWith(affName)) ? `${affName} ${baseName}` : baseName;
+        }
+        if (cat === "armor") {
+          const s = id & 0x0FFFFFFF;
+          return state.itemLookup.armors[s] || `Armor #${s}`;
+        }
+        if (cat === "talisman") {
+          const s = id & 0x0FFFFFFF;
+          return state.itemLookup.talismans[s] || `Talisman #${s}`;
+        }
+        return `#${id}`;
+      }
+
+      // --- DATA FETCHERS ---
+      async function sbGet(path) {
+        const r = await fetch(`${SUPABASE_URL}/${path}`, {
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+        });
+        if (!r.ok) throw new Error(`SB HTTP ${r.status}`);
+        return r.json();
+      }
+
+      async function apiGet(path) {
+        const r = await fetch(`${VERCEL_BASE}/${path}`);
+        if (!r.ok) throw new Error(`API HTTP ${r.status}`);
+        return r.json();
+      }
+
+      function getSteamDisplayName(steamId, fallbackCharName) {
+        const sid = String(steamId || "");
+        const prof = state.steamProfiles[sid];
+        if (prof && prof.persona_name) return prof.persona_name;
+        return fallbackCharName || "Unknown";
+      }
+
+      function renderSteamAvatarHtml(steamId, large = false) {
+        const sid = String(steamId || "");
+        const prof = state.steamProfiles[sid];
+        const url = prof ? (prof.avatar_medium || prof.avatar || "") : "";
+        const imgCls = large ? "steam-avatar-lg" : "steam-avatar";
+        const phCls = large ? "steam-avatar-ph lg" : "steam-avatar-ph";
+        if (url) {
+          return `<img class="${imgCls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${phCls}\\'>?</span>'">`;
+        }
+        return `<span class="${phCls}">?</span>`;
+      }
+
+      async function fetchSteamProfiles(steamIds) {
+        const missing = [...new Set(
+          (steamIds || [])
+            .map(id => String(id || "").trim())
+            .filter(id => /^\d{15,20}$/.test(id) && !state.steamProfilesRequested[id])
+        )];
+        if (missing.length === 0) return;
+        for (const id of missing) state.steamProfilesRequested[id] = true;
+
+        let updated = false;
+        for (let i = 0; i < missing.length; i += 50) {
+          const chunk = missing.slice(i, i + 50);
+          try {
+            const res = await apiGet(`steam_profiles?ids=${encodeURIComponent(chunk.join(","))}`);
+            const profs = res?.profiles || {};
+            for (const [sid, p] of Object.entries(profs)) {
+              state.steamProfiles[String(sid)] = p;
+              updated = true;
+            }
+          } catch (_) { /* keep graceful fallback to character name */ }
+        }
+        if (updated) {
+          const activeEl = document.activeElement;
+          const isTypingSearch = activeEl && (activeEl.id === "lbSearch" || activeEl.id === "metaSearch");
+          if (!isTypingSearch) render();
+        }
+      }
+
+      async function loadItemLookup() {
+        try {
+          const r = await fetch("./planner_itemdb.json");
+          if (!r.ok) return;
+          const db = await r.json();
+          for (const [name, w] of Object.entries(db.weapons || {})) {
+            if (w.id) state.itemLookup.weapons[Number(w.id)] = name;
+            if (w.hex) state.itemLookup.weapons[parseInt(w.hex, 16) & 0x0FFFFFFF] = name;
+          }
+          for (const [name, p] of Object.entries(db.protectors || {})) {
+            if (p.hex) state.itemLookup.armors[parseInt(p.hex, 16) & 0x0FFFFFFF] = name;
+          }
+          for (const [name, hex] of Object.entries(db.talismans || {})) {
+            if (hex) state.itemLookup.talismans[parseInt(hex, 16) & 0x0FFFFFFF] = name;
+          }
+        } catch (_) { }
+      }
+
+      function getActiveSeasonId() {
+        return state.season?.season_id || 6;
+      }
+
+      function buildSeasonOptions(selectedVal) {
+        const curSeasonId = getActiveSeasonId();
+        let opts = `<option value="current" ${selectedVal === "current" ? "selected" : ""}>SEASON ${curSeasonId} (CURRENT)</option>`;
+        for (let i = curSeasonId - 1; i >= 1; i--) {
+          opts += `<option value="${i}" ${String(selectedVal) === String(i) ? "selected" : ""}>SEASON ${i} (ARCHIVE)</option>`;
+        }
+        return opts;
+      }
+
+      async function loadSeasonalAnalytics(seasonId, force = false) {
+        const sid = Number(seasonId);
+        if (!force && state.seasonalCache[sid]) return state.seasonalCache[sid];
+        const q = `season_id=eq.${encodeURIComponent(sid)}`;
+        const [wtRes, wtwRes, tmRes, amRes, cmRes, smRes, wsRes] = await Promise.allSettled([
+          sbGet(`v_weapon_tierlist?${q}&select=*&limit=100`),
+          sbGet(`v_weapon_tierlist_weekly?${q}&select=*&limit=100`),
+          sbGet(`v_talisman_meta?${q}&select=*&limit=100`),
+          sbGet(`v_armor_meta?${q}&select=*&limit=100`),
+          sbGet(`v_consumable_meta?${q}&select=*&limit=100`),
+          sbGet(`v_spell_meta?${q}&select=*&limit=100`),
+          sbGet(`v_best_weekly_setups?${q}&select=*&limit=50`)
+        ]);
+        const bundle = {
+          weaponTierlist:       (wtRes.status  === "fulfilled" && Array.isArray(wtRes.value))  ? wtRes.value  : [],
+          weaponTierlistWeekly: (wtwRes.status === "fulfilled" && Array.isArray(wtwRes.value)) ? wtwRes.value : [],
+          talismanMeta:         (tmRes.status  === "fulfilled" && Array.isArray(tmRes.value))  ? tmRes.value  : [],
+          armorMeta:            (amRes.status  === "fulfilled" && Array.isArray(amRes.value))  ? amRes.value  : [],
+          consumableMeta:       (cmRes.status  === "fulfilled" && Array.isArray(cmRes.value))  ? cmRes.value  : [],
+          spellMeta:            (smRes.status  === "fulfilled" && Array.isArray(smRes.value))  ? smRes.value  : [],
+          weeklySetups:         (wsRes.status  === "fulfilled" && Array.isArray(wsRes.value))  ? wsRes.value  : []
+        };
+        state.seasonalCache[sid] = bundle;
+        return bundle;
+      }
+
+      async function loadCoreData() {
+        const [playersRes, seasonRes, liveRes, bountyRes, kfRes, invRes] = await Promise.allSettled([
+          apiGet("sync"),
+          apiGet("sync?action=season"),
+          apiGet("events?action=get_live_players"),
+          apiGet("events?action=get_bounties"),
+          sbGet("kill_feed?select=*&order=created_at.desc&limit=40"),
+          sbGet("v_invader_tierlist?select=*&limit=100")
+        ]);
+
+        if (playersRes.status === "fulfilled" && playersRes.value) {
+          const list = Object.values(playersRes.value).map(p => ({
+            ...p,
+            steam_id: String(p.steam_id || ""),
+            kills: Number(p.kills || 0),
+            deaths: Number(p.deaths || 0),
+            assists: Number(p.assists || 0),
+            damage_dealt: Number(p.damage_dealt || 0),
+            damage_taken: Number(p.damage_taken || 0),
+            phantom_hits: Number(p.phantom_hits || 0),
+            mmr: Number(p.mmr || 1000),
+            sessions: Number(p.sessions || 0),
+            level: Number(p.level || 0)
+          }));
+          state.players = list;
+          state.playersById = {};
+          for (const p of list) state.playersById[p.steam_id] = p;
+        }
+
+        if (seasonRes.status === "fulfilled" && seasonRes.value?.season) {
+          state.season = seasonRes.value.season;
+        }
+        if (liveRes.status === "fulfilled") {
+          state.livePlayers = liveRes.value?.players || (Array.isArray(liveRes.value) ? liveRes.value : []);
+        }
+        if (bountyRes.status === "fulfilled") {
+          state.bounties = bountyRes.value?.bounties || [];
+        }
+        if (kfRes.status === "fulfilled" && Array.isArray(kfRes.value)) state.killFeed = kfRes.value;
+        if (invRes.status === "fulfilled" && Array.isArray(invRes.value)) state.invaderTierlist = invRes.value;
+
+        const curSid = getActiveSeasonId();
+        const seasonal = await loadSeasonalAnalytics(curSid, true);
+        state.weaponTierlist = seasonal.weaponTierlist;
+        state.weaponTierlistWeekly = seasonal.weaponTierlistWeekly;
+        state.talismanMeta = seasonal.talismanMeta;
+        state.armorMeta = seasonal.armorMeta;
+        state.consumableMeta = seasonal.consumableMeta;
+        state.spellMeta = seasonal.spellMeta;
+        state.weeklySetups = seasonal.weeklySetups;
+
+        updateStatusStrip();
+
+        // Background fetch Steam persona names & square profile avatars for all loaded players
+        const allSids = [
+          ...state.players.map(p => p.steam_id),
+          ...state.invaderTierlist.map(r => r.steam_id),
+          ...state.weeklySetups.map(s => s.steam_id),
+          ...state.livePlayers.map(l => l.steam_id)
+        ];
+        fetchSteamProfiles(allSids);
+      }
+
+      async function ensurePastSeason(seasonId) {
+        if (state.pastSeasonPlayers[seasonId]) return;
+        try {
+          const data = await apiGet(`sync?action=past_season&season_id=${seasonId}`);
+          state.pastSeasonPlayers[seasonId] = Object.values(data || {}).map(p => ({
+            ...p,
+            steam_id: String(p.steam_id || ""),
+            kills: Number(p.kills || 0),
+            deaths: Number(p.deaths || 0),
+            assists: Number(p.assists || 0),
+            damage_dealt: Number(p.damage_dealt || 0),
+            damage_taken: Number(p.damage_taken || 0),
+            phantom_hits: Number(p.phantom_hits || 0),
+            mmr: Number(p.mmr || 1000),
+            sessions: Number(p.sessions || 0)
+          }));
+          fetchSteamProfiles(state.pastSeasonPlayers[seasonId].map(p => p.steam_id));
+        } catch (_) {
+          state.pastSeasonPlayers[seasonId] = [];
+        }
+      }
+
+      async function ensurePlayerAnalytics(steamId) {
+        const curSid = getActiveSeasonId();
+        const cacheKey = `${steamId}:${curSid}`;
+        if (!state.playerEquipCache[cacheKey]) {
+          try {
+            state.playerEquipCache[cacheKey] = await sbGet(`v_player_equipment_profile?steam_id=eq.${encodeURIComponent(steamId)}&season_id=eq.${curSid}&select=*`);
+          } catch (_) { state.playerEquipCache[cacheKey] = []; }
+        }
+        if (!state.playerSetupsCache[cacheKey]) {
+          try {
+            state.playerSetupsCache[cacheKey] = await sbGet(`weekly_setup_snapshots?steam_id=eq.${encodeURIComponent(steamId)}&season_id=eq.${curSid}&order=created_at.desc&limit=5`);
+          } catch (_) { state.playerSetupsCache[cacheKey] = []; }
+        }
+      }
+
+      function updateStatusStrip() {
+        const s = state.season;
+        document.getElementById("stSeason").textContent = s ? `S${s.season_id}` : "--";
+        if (s && s.end_date) {
+          const days = Math.max(0, Math.ceil((new Date(s.end_date).getTime() - Date.now()) / 86400000));
+          document.getElementById("stEnds").textContent = `${s.end_date.slice(0, 10)} (${days}d)`;
+        }
+        document.getElementById("stPlayers").textContent = state.players.length;
+        document.getElementById("stLive").textContent = state.livePlayers.length;
+        document.getElementById("stTime").textContent = new Date().toTimeString().slice(0, 8);
+      }
+
+      // --- ROUTING ---
+      function parseHash() {
+        const h = (location.hash || "#leaderboard").replace(/^#\/?/, "");
+        const [route, ...rest] = h.split("/");
+        state.route = route || "leaderboard";
+        state.param = decodeURIComponent(rest.join("/") || "");
+      }
+
+      function go(hash) {
+        location.hash = hash;
+      }
+
+      function updateNavHighlight() {
+        document.querySelectorAll("#mainNav .nav-btn").forEach(btn => {
+          const r = btn.dataset.route;
+          btn.classList.toggle("active", r === state.route || (state.route === "player" && r === "leaderboard"));
+        });
+      }
+
+      // --- VIEWS ---
+      function renderLeaderboard() {
+        const curSeasonId = state.season ? state.season.season_id : 6;
+        const sourceList = state.selectedSeason === "current"
+          ? state.players
+          : (state.pastSeasonPlayers[state.selectedSeason] || []);
+
+        const q = state.lbSearch.trim().toLowerCase();
+        let rows = sourceList.filter(p => {
+          if (!q) return true;
+          const steamName = getSteamDisplayName(p.steam_id, p.name).toLowerCase();
+          return steamName.includes(q) || (p.name || "").toLowerCase().includes(q) || (p.steam_id || "").includes(q) || (p.rank || "").toLowerCase().includes(q);
+        });
+
+        const k = state.lbSortKey;
+        const dir = state.lbSortDir;
+        rows.sort((a, b) => {
+          const val = (p) => {
+            if (k === "kd") return p.kills / Math.max(p.deaths, 1);
+            if (k === "name") return getSteamDisplayName(p.steam_id, p.name).toLowerCase();
+            return Number(p[k] || 0);
+          };
+          const va = val(a), vb = val(b);
+          if (va < vb) return -1 * dir;
+          if (va > vb) return 1 * dir;
+          return b.mmr - a.mmr;
+        });
+
+        let seasonOpts = `<option value="current" ${state.selectedSeason === "current" ? "selected" : ""}>SEASON ${curSeasonId} (CURRENT)</option>`;
+        for (let i = curSeasonId - 1; i >= 1; i--) {
+          seasonOpts += `<option value="${i}" ${String(state.selectedSeason) === String(i) ? "selected" : ""}>SEASON ${i} (ARCHIVE)</option>`;
+        }
+
+        const th = (key, label, isNum = true) => {
+          const cls = `${isNum ? "num " : ""}sortable${state.lbSortKey === key ? " sorted" : ""}`;
+          const arrow = state.lbSortKey === key ? (state.lbSortDir < 0 ? " ▼" : " ▲") : "";
+          return `<th class="${cls}" data-sort="${key}">${label}${arrow}</th>`;
+        };
+
+        const html = `
+      <div class="panel">
+        <div class="panel-head">
+          <span>GLOBAL LEADERBOARD // ${rows.length} PLAYERS</span>
+          <span class="mute">CLICK COLUMN TO SORT · CLICK ROW FOR PROFILE</span>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="lbSearch" placeholder="Search Steam name, character, ID, rank..." value="${esc(state.lbSearch)}" style="width:270px">
+          <select id="lbSeason">${seasonOpts}</select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:42px">#</th>
+                ${th("name", "Player", false)}
+                <th style="width:120px">Rank</th>
+                ${th("mmr", "MMR")}
+                ${th("kills", "Kills")}
+                ${th("deaths", "Deaths")}
+                ${th("assists", "Assists")}
+                ${th("kd", "K/D")}
+                ${th("damage_dealt", "Dmg Dealt")}
+                ${th("damage_taken", "Dmg Taken")}
+                ${th("phantom_hits", "Phantom")}
+                ${th("sessions", "Sess")}
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.length === 0 ? `<tr><td colspan="12" class="empty">NO PLAYERS FOUND</td></tr>` : rows.map((p, idx) => {
+          const badges = (p.permanent_rewards || []).slice(0, 2).map(r => `<span class="tag">${esc(r.title)}</span>`).join("");
+          const modTag = p.is_mod_user ? `<span class="tag hi">MOD</span>` : "";
+          const steamName = getSteamDisplayName(p.steam_id, p.name);
+          return `
+                  <tr class="clickable" data-steam="${esc(p.steam_id)}">
+                    <td class="mono mute">${idx + 1}</td>
+                    <td>
+                      <div class="steam-cell">
+                        ${renderSteamAvatarHtml(p.steam_id, false)}
+                        <div class="steam-meta">
+                          <div><b>${esc(steamName)}</b> ${modTag}${badges}</div>
+                          <div class="mono mute" style="font-size:10px">${esc(p.steam_id)}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="mono">${esc(p.rank || "Unranked")}</td>
+                    <td class="num"><b>${fmtNum(p.mmr)}</b></td>
+                    <td class="num">${fmtNum(p.kills)}</td>
+                    <td class="num dim">${fmtNum(p.deaths)}</td>
+                    <td class="num dim">${fmtNum(p.assists)}</td>
+                    <td class="num"><b>${fmtKd(p.kills, p.deaths)}</b></td>
+                    <td class="num">${fmtNum(p.damage_dealt)}</td>
+                    <td class="num dim">${fmtNum(p.damage_taken)}</td>
+                    <td class="num dim">${fmtNum(p.phantom_hits)}</td>
+                    <td class="num mute">${fmtNum(p.sessions)}</td>
+                  </tr>`;
+        }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+
+        const app = document.getElementById("app");
+        app.innerHTML = html;
+
+        document.getElementById("lbSearch").addEventListener("input", e => {
+          state.lbSearch = e.target.value;
+          renderLeaderboard();
+          const inp = document.getElementById("lbSearch");
+          inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+        });
+        document.getElementById("lbSeason").addEventListener("change", async e => {
+          state.selectedSeason = e.target.value;
+          if (state.selectedSeason !== "current") await ensurePastSeason(state.selectedSeason);
+          renderLeaderboard();
+        });
+        app.querySelectorAll("th.sortable").forEach(el => {
+          el.addEventListener("click", () => {
+            const key = el.dataset.sort;
+            if (state.lbSortKey === key) state.lbSortDir *= -1;
+            else { state.lbSortKey = key; state.lbSortDir = (key === "name" ? 1 : -1); }
+            renderLeaderboard();
+          });
+        });
+        app.querySelectorAll("tr.clickable").forEach(tr => {
+          tr.addEventListener("click", () => go(`#player/${tr.dataset.steam}`));
+        });
+      }
+
+      async function renderPlayerProfile(steamId) {
+        let p = state.playersById[steamId];
+        if (!p) {
+          for (const list of Object.values(state.pastSeasonPlayers || {})) {
+            const match = (list || []).find(x => String(x.steam_id) === String(steamId));
+            if (match) { p = match; break; }
+          }
+        }
+        if (!p) {
+          document.getElementById("app").innerHTML = `
+        <div class="panel">
+          <div class="panel-head"><span>PLAYER NOT FOUND</span><button class="btn" onclick="location.hash='#leaderboard'">BACK</button></div>
+          <div class="empty">SteamID ${esc(steamId)} not found in current season dataset.</div>
+        </div>`;
+          return;
+        }
+        fetchSteamProfiles([steamId]);
+
+        await ensurePlayerAnalytics(steamId);
+        const cacheKey = `${steamId}:${getActiveSeasonId()}`;
+        const viewEquip = state.playerEquipCache[cacheKey] || [];
+        const setups = state.playerSetupsCache[cacheKey] || [];
+
+        // Combine cloud equipment sources: prefer v_player_equipment_profile, then players.equipment_usage, then equipped snapshot
+        const eqUsage = p.equipment_usage || {};
+        const resolveDisplayName = (cat, rawName, baseId, aff) => {
+          if (rawName && !/^(Weapon|Armor|Talisman)\s+#?\d+$/i.test(rawName.trim())) return rawName;
+          return resolveName(cat, baseId, cat === "weapon" ? Number(aff || 0) : null);
+        };
+        const collectCat = (cat, bucketKey) => {
+          const fromView = viewEquip.filter(r => r.category === cat).map(r => ({
+            base_id: Number(r.base_item_id),
+            affinity: Number(r.affinity || 0),
+            name: resolveDisplayName(cat, r.item_name, r.base_item_id, r.affinity),
+            kills: Number(r.total_kills || 0),
+            deaths: Number(r.total_deaths || 0),
+            assists: Number(r.total_assists || 0),
+            damage: Number(r.total_damage || 0),
+            active_sec: Number(r.total_active_seconds || 0),
+            sessions: Number(r.total_sessions || 0)
+          }));
+          if (fromView.length > 0) return fromView;
+
+          const bucket = eqUsage[bucketKey];
+          if (bucket && typeof bucket === "object" && Object.keys(bucket).length > 0) {
+            return Object.values(bucket).map(v => ({
+              base_id: Number(v.base_id || 0),
+              affinity: Number(v.affinity || 0),
+              name: v.name || resolveName(cat, v.base_id, cat === "weapon" ? Number(v.affinity || 0) : null),
+              kills: Number(v.kills || 0),
+              deaths: Number(v.deaths || 0),
+              assists: Number(v.assists || 0),
+              damage: Number(v.damage || 0),
+              active_sec: Number(v.active_sec || 0),
+              sessions: Number(v.sessions || 0)
+            })).sort((a, b) => (b.kills - a.kills) || (b.active_sec - a.active_sec));
+          }
+          return [];
+        };
+
+        const wStats = collectCat("weapon", "weapons");
+        const aStats = collectCat("armor", "armors");
+        const tStats = collectCat("talisman", "talismans");
+        const cStats = collectCat("consumable", "consumables");
+        const sStats = collectCat("spell", "spells");
+
+        const rs = p.role_stats || {};
+        const invR = rs.invader || { kills: 0, deaths: 0, assists: 0, damage_dealt: 0, damage_taken: 0, sessions: 0 };
+        const hostR = rs.host_coop || { kills: 0, deaths: 0, assists: 0, damage_dealt: 0, damage_taken: 0, sessions: 0 };
+
+        const bd = p.damage_breakdown || {};
+        const bdRows = [
+          ["Physical", Number(bd.physical || 0)],
+          ["Magic", Number(bd.magic || 0)],
+          ["Fire", Number(bd.fire || 0)],
+          ["Lightning", Number(bd.lightning || 0)],
+          ["Holy", Number(bd.holy || 0)]
+        ];
+        const bdTotal = bdRows.reduce((s, x) => s + x[1], 0) || 1;
+
+        const st = p.stats || {};
+        const statPairs = [
+          ["VIG", st.vig], ["MND", st.mnd], ["END", st.end], ["STR", st.str],
+          ["DEX", st.dex], ["INT", st.int], ["FTH", st.fth], ["ARC", st.arc]
+        ];
+
+        const snapWeapons = (p.weapons || []).filter(w => !isEmptyWeapon(w));
+        const snapArmors = (p.armors || []).filter(a => !isEmptyArmor(a));
+        const snapTalismans = (p.talismans || []).filter(t => !isEmptyTalisman(t));
+
+        const renderEquipTable = (title, list, fallbackIds, cat) => {
+          if (list.length > 0) {
+            return `
+          <div class="panel">
+            <div class="panel-head"><span>${title} (CLOUD TRACKED)</span><span class="mute">${list.length} ITEMS</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr>
+                  <th>Item</th>
+                  <th class="num">K</th>
+                  <th class="num">D</th>
+                  <th class="num">K/D</th>
+                  <th class="num">Damage</th>
+                  <th class="num">Time</th>
+                </tr></thead>
+                <tbody>
+                  ${list.slice(0, 12).map(it => `
+                    <tr>
+                      <td><b>${esc(it.name)}</b></td>
+                      <td class="num">${fmtNum(it.kills)}</td>
+                      <td class="num dim">${fmtNum(it.deaths)}</td>
+                      <td class="num">${fmtKd(it.kills, it.deaths)}</td>
+                      <td class="num dim">${fmtNum(it.damage)}</td>
+                      <td class="num mute">${fmtDur(it.active_sec)}</td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+          }
+          return `
+        <div class="panel">
+          <div class="panel-head"><span>${title} (LAST EQUIPPED SNAPSHOT)</span><span class="mute">AWAITING COMBAT SYNC</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Slot</th><th>Item</th></tr></thead>
+              <tbody>
+                ${fallbackIds.length === 0
+              ? `<tr><td colspan="2" class="empty">NO DATA</td></tr>`
+              : fallbackIds.map((id, i) => {
+                const extra = cat === "weapon" ? ` (+${normalizeWeapon(id).upgrade})` : "";
+                return `<tr><td class="mono mute" style="width:52px">#${i + 1}</td><td>${esc(resolveName(cat, id))}${extra}</td></tr>`;
+              }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+        };
+
+        const badges = (p.permanent_rewards || []).map(r => `<span class="tag hi">${esc(r.title)}</span>`).join("");
+        const steamName = getSteamDisplayName(p.steam_id, p.name);
+
+        document.getElementById("app").innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <div style="display:flex;align-items:center;gap:10px">
+            <button class="btn" id="btnBack">&lt;- BACK</button>
+            ${renderSteamAvatarHtml(p.steam_id, true)}
+            <div>
+              <div style="font-size:14px;color:var(--text)">${esc(steamName)}</div>
+              <div class="mono mute" style="font-size:10px;text-transform:none">CHAR: ${esc(p.name || "Unknown")} · ${esc(p.steam_id)}</div>
+            </div>
+          </div>
+          <div>
+            ${badges}
+            <span class="tag">${esc(p.rank || "Unranked")}</span>
+            <span class="tag">RL ${p.level || "--"}</span>
+            <button class="btn" id="btnCopySid">COPY ID</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="stat-box">
+          <div class="lbl">MMR / Rank</div>
+          <div class="val">${fmtNum(p.mmr)}</div>
+          <div class="sub">${esc(p.rank || "Unranked")}</div>
+        </div>
+        <div class="stat-box">
+          <div class="lbl">K / D / A</div>
+          <div class="val">${fmtNum(p.kills)} / ${fmtNum(p.deaths)} / ${fmtNum(p.assists)}</div>
+          <div class="sub">K/D RATIO: ${fmtKd(p.kills, p.deaths)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="lbl">Damage Dealt / Taken</div>
+          <div class="val">${fmtNum(p.damage_dealt)}</div>
+          <div class="sub">TAKEN: ${fmtNum(p.damage_taken)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="lbl">Sessions / Phantom Hits</div>
+          <div class="val">${fmtNum(p.sessions)}</div>
+          <div class="sub">PHANTOM: ${fmtNum(p.phantom_hits)}</div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="panel">
+          <div class="panel-head"><span>ROLE BREAKDOWN</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Role</th><th class="num">K/D/A</th><th class="num">K/D</th><th class="num">Dmg</th><th class="num">Sess</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td class="mono"><b>INVADER</b></td>
+                  <td class="num">${invR.kills || 0}/${invR.deaths || 0}/${invR.assists || 0}</td>
+                  <td class="num">${fmtKd(invR.kills, invR.deaths)}</td>
+                  <td class="num dim">${fmtNum(invR.damage_dealt)}</td>
+                  <td class="num mute">${invR.sessions || 0}</td>
+                </tr>
+                <tr>
+                  <td class="mono"><b>HOST/COOP</b></td>
+                  <td class="num">${hostR.kills || 0}/${hostR.deaths || 0}/${hostR.assists || 0}</td>
+                  <td class="num">${fmtKd(hostR.kills, hostR.deaths)}</td>
+                  <td class="num dim">${fmtNum(hostR.damage_dealt)}</td>
+                  <td class="num mute">${hostR.sessions || 0}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>ATTRIBUTES (RL ${p.level || "--"})</span></div>
+          <div class="panel-body">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+              ${statPairs.map(([k, v]) => `
+                <div style="border:1px solid var(--border);padding:5px 7px;background:var(--bg)">
+                  <div class="mono mute" style="font-size:10px">${k}</div>
+                  <div class="mono" style="font-size:14px;font-weight:700">${v ?? "--"}</div>
+                </div>`).join("")}
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>DAMAGE BREAKDOWN (GLOBAL)</span></div>
+          <div class="panel-body">
+            ${bdRows.map(([lbl, val]) => {
+          const pct = Math.round((val / bdTotal) * 100);
+          return `
+                <div class="bar-row">
+                  <span class="dim">${lbl}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                  <span class="num">${fmtNum(val)}</span>
+                </div>`;
+        }).join("")}
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        ${renderEquipTable("WEAPONS", wStats, snapWeapons, "weapon")}
+        ${renderEquipTable("ARMORS", aStats, snapArmors, "armor")}
+        ${renderEquipTable("TALISMANS", tStats, snapTalismans, "talisman")}
+      </div>
+
+      ${(cStats.length > 0 || sStats.length > 0) ? `
+        <div class="grid-2">
+          ${cStats.length > 0 ? renderEquipTable("CONSUMABLES", cStats, [], "consumable") : `<div class="panel"><div class="panel-head"><span>CONSUMABLES (CLOUD TRACKED)</span><span class="mute">0 ITEMS</span></div><div class="empty">NO CONSUMABLE COMBAT DATA</div></div>`}
+          ${sStats.length > 0 ? renderEquipTable("SPELLS / INCANTATIONS", sStats, [], "spell") : `<div class="panel"><div class="panel-head"><span>SPELLS / INCANTATIONS (CLOUD TRACKED)</span><span class="mute">0 ITEMS</span></div><div class="empty">NO SPELL COMBAT DATA</div></div>`}
+        </div>` : ""}
+
+      ${setups.length > 0 ? `
+        <div class="panel">
+          <div class="panel-head"><span>RECENT WEEKLY SETUPS</span><span class="mute">${setups.length} SNAPSHOTS</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Week</th><th>Role</th><th>Main Weapon</th><th class="num">K/D/A</th><th class="num">Damage</th><th class="num">MMR</th></tr></thead>
+              <tbody>
+                ${setups.map(s => `
+                  <tr>
+                    <td class="mono mute">${esc(s.week_start)}</td>
+                    <td class="mono">${esc(s.role)}</td>
+                    <td><b>${esc(s.main_weapon_name)}</b></td>
+                    <td class="num">${s.kills}/${s.deaths}/${s.assists}</td>
+                    <td class="num">${fmtNum(s.damage_dealt)}</td>
+                    <td class="num">${fmtNum(s.mmr)}</td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>` : ""}
+    `;
+
+        document.getElementById("btnBack").addEventListener("click", () => go("#leaderboard"));
+        document.getElementById("btnCopySid").addEventListener("click", () => copyText(p.steam_id, "STEAMID COPIED"));
+      }
+
+      function computeTier(idx, total) {
+        if (total <= 1) return "S";
+        const pct = idx / total;
+        if (pct < 0.15) return "S";
+        if (pct < 0.40) return "A";
+        if (pct < 0.75) return "B";
+        return "C";
+      }
+
+      function buildSnapshotFallbackMeta(cat) {
+        const map = {};
+        for (const p of state.players) {
+          const seen = new Set();
+          if (cat === "weapons") {
+            for (const w of (p.weapons || [])) {
+              if (isEmptyWeapon(w)) continue;
+              const { baseId, affinity } = normalizeWeapon(w);
+              const key = `${baseId}:${affinity}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              if (!map[key]) map[key] = { base_item_id: baseId, affinity, item_name: resolveName("weapon", baseId, affinity), unique_players: 0, total_kills: 0, total_deaths: 0, total_damage: 0, total_active_seconds: 0 };
+              map[key].unique_players++;
+            }
+          } else if (cat === "talismans") {
+            for (const t of (p.talismans || []).slice(0, 4)) {
+              if (isEmptyTalisman(t)) continue;
+              const id = t & 0x0FFFFFFF;
+              if (seen.has(id)) continue;
+              seen.add(id);
+              if (!map[id]) map[id] = { base_item_id: id, affinity: 0, item_name: resolveName("talisman", id), unique_players: 0, total_kills: 0, total_deaths: 0, total_damage: 0, total_active_seconds: 0 };
+              map[id].unique_players++;
+            }
+          } else {
+            for (const a of (p.armors || [])) {
+              if (isEmptyArmor(a)) continue;
+              const id = a & 0x0FFFFFFF;
+              if (seen.has(id)) continue;
+              seen.add(id);
+              if (!map[id]) map[id] = { base_item_id: id, affinity: 0, item_name: resolveName("armor", id), unique_players: 0, total_kills: 0, total_deaths: 0, total_damage: 0, total_active_seconds: 0 };
+              map[id].unique_players++;
+            }
+          }
+        }
+        return Object.values(map).sort((a, b) => b.unique_players - a.unique_players);
+      }
+
+      async function renderMetaTierlist() {
+        const targetSid = state.metaSeason === "current" ? getActiveSeasonId() : Number(state.metaSeason);
+        const bundle = await loadSeasonalAnalytics(targetSid);
+        let raw = [];
+        let isFallback = false;
+
+        if (state.metaTab === "weapons") {
+          raw = state.metaScope === "weekly" ? bundle.weaponTierlistWeekly : bundle.weaponTierlist;
+        } else if (state.metaTab === "talismans") {
+          raw = bundle.talismanMeta;
+        } else if (state.metaTab === "armors") {
+          raw = bundle.armorMeta;
+        } else if (state.metaTab === "consumables") {
+          raw = bundle.consumableMeta;
+        } else {
+          raw = bundle.spellMeta;
+        }
+
+        if (raw.length === 0 && state.metaSeason === "current" && (state.metaTab === "weapons" || state.metaTab === "talismans" || state.metaTab === "armors")) {
+          raw = buildSnapshotFallbackMeta(state.metaTab);
+          isFallback = true;
+        }
+
+        const q = state.metaSearch.trim().toLowerCase();
+        const rows = raw.filter(r => {
+          if (state.metaTab === "weapons" && state.metaAffinity !== "all" && String(r.affinity || 0) !== state.metaAffinity) return false;
+          if (q && !(r.item_name || "").toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const affOpts = `<option value="all">ALL AFFINITIES</option>` +
+          Object.entries(AFFINITIES).map(([k, v]) => `<option value="${k}" ${state.metaAffinity === k ? "selected" : ""}>${v.toUpperCase()}</option>`).join("");
+
+        document.getElementById("app").innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <span>META TIERLIST // ${state.metaTab.toUpperCase()} (S${targetSid})</span>
+          <div>
+            <button class="btn ${state.metaTab === "weapons" ? "active" : ""}" data-mt="weapons">WEAPONS</button>
+            <button class="btn ${state.metaTab === "talismans" ? "active" : ""}" data-mt="talismans">TALISMANS</button>
+            <button class="btn ${state.metaTab === "armors" ? "active" : ""}" data-mt="armors">ARMORS</button>
+            <button class="btn ${state.metaTab === "consumables" ? "active" : ""}" data-mt="consumables">CONSUMABLES</button>
+            <button class="btn ${state.metaTab === "spells" ? "active" : ""}" data-mt="spells">SPELLS</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="metaSearch" placeholder="Filter item name..." value="${esc(state.metaSearch)}" style="width:220px">
+          <select id="metaSeasonSel">${buildSeasonOptions(state.metaSeason)}</select>
+          ${state.metaTab === "weapons" ? `
+            <select id="metaAffinity">${affOpts}</select>
+            <button class="btn ${state.metaScope === "season" ? "active" : ""}" data-ms="season">ALL SEASON</button>
+            <button class="btn ${state.metaScope === "weekly" ? "active" : ""}" data-ms="weekly">WEEKLY</button>
+          ` : ""}
+        </div>
+        ${isFallback ? `<div class="notice">COMBAT ANALYTICS TABLE IS CURRENTLY EMPTY (WAITING FOR FIRST SYNC FROM NEW ERVS.DLL). SHOWING LIVE EQUIPPED PICK-COUNT PREVIEW FROM ${state.players.length} PLAYERS.</div>` : ""}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:48px;text-align:center">Tier</th>
+                <th>Item</th>
+                ${state.metaTab === "weapons" ? `<th style="width:105px">Affinity</th>` : ""}
+                <th class="num">Players</th>
+                <th class="num">Kills</th>
+                <th class="num">Deaths</th>
+                <th class="num">K/D</th>
+                <th class="num">Damage</th>
+                <th class="num">Active Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.length === 0 ? `<tr><td colspan="9" class="empty">NO ITEMS MATCH FILTER</td></tr>` : rows.map((r, i) => {
+          const tier = computeTier(i, rows.length);
+          const catSingle = state.metaTab === "weapons" ? "weapon" : (state.metaTab === "armors" ? "armor" : (state.metaTab === "talismans" ? "talisman" : state.metaTab));
+          const dispName = (r.item_name && !/^(Weapon|Armor|Talisman)\s+#?\d+$/i.test(r.item_name.trim()))
+            ? r.item_name
+            : resolveName(catSingle, r.base_item_id, catSingle === "weapon" ? Number(r.affinity || 0) : null);
+          return `
+                  <tr>
+                    <td class="tier-cell tier-${tier}">${tier}</td>
+                    <td><b>${esc(dispName || `#${r.base_item_id}`)}</b></td>
+                    ${state.metaTab === "weapons" ? `<td class="mono dim">${esc(AFFINITIES[Number(r.affinity || 0)] || "Standard")}</td>` : ""}
+                    <td class="num">${fmtNum(r.unique_players)}</td>
+                    <td class="num"><b>${fmtNum(r.total_kills)}</b></td>
+                    <td class="num dim">${fmtNum(r.total_deaths)}</td>
+                    <td class="num">${fmtKd(r.total_kills, r.total_deaths)}</td>
+                    <td class="num dim">${fmtNum(r.total_damage)}</td>
+                    <td class="num mute">${fmtDur(r.total_active_seconds)}</td>
+                  </tr>`;
+        }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+
+        document.querySelectorAll("[data-mt]").forEach(b => b.addEventListener("click", () => { state.metaTab = b.dataset.mt; renderMetaTierlist(); }));
+        document.querySelectorAll("[data-ms]").forEach(b => b.addEventListener("click", () => { state.metaScope = b.dataset.ms; renderMetaTierlist(); }));
+        document.getElementById("metaSearch").addEventListener("input", e => {
+          state.metaSearch = e.target.value; renderMetaTierlist();
+          const inp = document.getElementById("metaSearch"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+        });
+        const affSel = document.getElementById("metaAffinity");
+        if (affSel) affSel.addEventListener("change", e => { state.metaAffinity = e.target.value; renderMetaTierlist(); });
+        const msSel = document.getElementById("metaSeasonSel");
+        if (msSel) msSel.addEventListener("change", e => { state.metaSeason = e.target.value; renderMetaTierlist(); });
+      }
+
+      async function renderWeeklySetups() {
+        const targetSid = state.setupSeason === "current" ? getActiveSeasonId() : Number(state.setupSeason);
+        const bundle = await loadSeasonalAnalytics(targetSid);
+        const rows = (bundle.weeklySetups || []).filter(s => state.setupRole === "all" || s.role === state.setupRole);
+        document.getElementById("app").innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <span>BEST WEEKLY SETUPS (S${targetSid}) // ${rows.length} RECORDED</span>
+          <div>
+            <select id="setupSeasonSel" style="margin-right:6px">${buildSeasonOptions(state.setupSeason)}</select>
+            <button class="btn ${state.setupRole === "all" ? "active" : ""}" data-sr="all">ALL</button>
+            <button class="btn ${state.setupRole === "invader" ? "active" : ""}" data-sr="invader">INVADER</button>
+            <button class="btn ${state.setupRole === "host_coop" ? "active" : ""}" data-sr="host_coop">HOST/CO-OP</button>
+          </div>
+        </div>
+        ${rows.length === 0 ? `
+          <div class="notice">NO WEEKLY SETUP SNAPSHOTS RECORDED FOR SEASON ${targetSid} YET. SNAPSHOTS ARE AUTOMATICALLY RECORDED AFTER COMBAT BY THE UPDATED ERVS.DLL.</div>
+          <div class="empty">PLAY A SESSION WITH THE NEW DLL TO POPULATE BEST WEEKLY SETUPS.</div>
+        ` : `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Week</th>
+                  <th>Player</th>
+                  <th>Role</th>
+                  <th>Main Weapon</th>
+                  <th>Talismans</th>
+                  <th>Stats (V/M/E/S/D/I/F/A)</th>
+                  <th class="num">K/D/A</th>
+                  <th class="num">Dmg</th>
+                  <th style="width:92px">Export</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((s, idx) => {
+          const tals = (s.talismans || []).map(t => t.name || `#${t.id}`).join(", ");
+          const st = s.stats || {};
+          const statStr = `${st.vig || 0}/${st.mnd || 0}/${st.end || 0}/${st.str || 0}/${st.dex || 0}/${st.int || 0}/${st.fth || 0}/${st.arc || 0}`;
+          return `
+                    <tr>
+                      <td class="mono mute">${esc(s.week_start)}</td>
+                      <td>
+                        <div class="steam-cell">
+                          ${renderSteamAvatarHtml(s.steam_id, false)}
+                          <div class="steam-meta">
+                            <a href="#player/${esc(s.steam_id)}"><b>${esc(getSteamDisplayName(s.steam_id, s.player_name))}</b></a>
+                            <div class="mono mute" style="font-size:10px">RL ${s.level} · ${fmtNum(s.mmr)} MMR</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="mono"><span class="tag">${esc(s.role)}</span></td>
+                      <td><b>${esc(s.main_weapon_name)}</b></td>
+                      <td class="dim" style="max-width:240px">${esc(tals || "-")}</td>
+                      <td class="mono dim">${statStr}</td>
+                      <td class="num"><b>${s.kills}/${s.deaths}/${s.assists}</b></td>
+                      <td class="num">${fmtNum(s.damage_dealt)}</td>
+                      <td><button class="btn" data-copy-setup="${idx}">COPY JSON</button></td>
+                    </tr>`;
+        }).join("")}
+              </tbody>
+            </table>
+          </div>`}
+      </div>`;
+
+        document.querySelectorAll("[data-sr]").forEach(b => b.addEventListener("click", () => { state.setupRole = b.dataset.sr; renderWeeklySetups(); }));
+        const ssSel = document.getElementById("setupSeasonSel");
+        if (ssSel) ssSel.addEventListener("change", e => { state.setupSeason = e.target.value; renderWeeklySetups(); });
+        document.querySelectorAll("[data-copy-setup]").forEach(b => b.addEventListener("click", () => {
+          const s = rows[Number(b.dataset.copySetup)];
+          if (!s) return;
+          const st = s.stats || {};
+          const plannerJson = {
+            name: `${s.player_name} (${s.main_weapon_name})`,
+            weaponUpgrade: 25,
+            stats: { rl: s.level || 150, vig: st.vig || 60, mnd: st.mnd || 10, vit: st.end || 30, str: st.str || 20, dex: st.dex || 20, int: st.int || 10, fth: st.fth || 10, arc: st.arc || 10 },
+            inventory: { slots: (s.weapons || []).map((w, i) => ({ name: (w.name || "").replace(/^(Heavy|Keen|Quality|Fire|Flame Art|Lightning|Sacred|Magic|Cold|Poison|Blood|Occult)\s+/, ""), infusion: AFFINITIES[w.affinity || 0] || "Standard", order: i, equipIndex: i < 6 ? i : undefined })) },
+            talismans: { slots: (s.talismans || []).map((t, i) => ({ name: t.name, order: i, equipIndex: i })) },
+            protectors: { head: { slots: [] }, body: { slots: [] }, arms: { slots: [] }, legs: { slots: [] } },
+            spells: { slots: [] }
+          };
+          copyText(JSON.stringify(plannerJson, null, 2), "SETUP JSON COPIED FOR MOD");
+        }));
+      }
+
+      function renderInvaders() {
+        const rows = state.invaderTierlist;
+        document.getElementById("app").innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <span>INVADER TIERLIST // ${rows.length} INVADERS</span>
+          <span class="mute">ROLE = INVADER ONLY</span>
+        </div>
+        ${rows.length === 0 ? `
+          <div class="notice">NO INVADER ROLE STATS RECORDED YET. INVADER KILLS, DEATHS, DAMAGE AND FAVORITE WEAPONS ARE TRACKED AUTOMATICALLY BY THE NEW ERVS.DLL.</div>
+          <div class="empty">AWAITING FIRST INVADER SESSION SYNC.</div>
+        ` : `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:42px">#</th>
+                  <th>Invader</th>
+                  <th>Rank</th>
+                  <th class="num">MMR</th>
+                  <th class="num">Inv Kills</th>
+                  <th class="num">Inv Deaths</th>
+                  <th class="num">Inv K/D</th>
+                  <th class="num">Inv Damage</th>
+                  <th class="num">Sessions</th>
+                  <th>Favorite Weapon</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r, i) => `
+                  <tr class="clickable" data-steam="${esc(r.steam_id)}">
+                    <td class="mono mute">${i + 1}</td>
+                    <td>
+                      <div class="steam-cell">
+                        ${renderSteamAvatarHtml(r.steam_id, false)}
+                        <div class="steam-meta"><b>${esc(getSteamDisplayName(r.steam_id, r.name))}</b></div>
+                      </div>
+                    </td>
+                    <td class="mono dim">${esc(r.rank || "-")}</td>
+                    <td class="num">${fmtNum(r.mmr)}</td>
+                    <td class="num"><b>${fmtNum(r.invader_kills)}</b></td>
+                    <td class="num dim">${fmtNum(r.invader_deaths)}</td>
+                    <td class="num"><b>${Number(r.invader_kd || 0).toFixed(2)}</b></td>
+                    <td class="num">${fmtNum(r.invader_damage_dealt)}</td>
+                    <td class="num mute">${fmtNum(r.invader_sessions)}</td>
+                    <td class="dim">${esc(r.favorite_invader_weapon || "-")}</td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`}
+      </div>`;
+
+        document.querySelectorAll("tr.clickable").forEach(tr => tr.addEventListener("click", () => go(`#player/${tr.dataset.steam}`)));
+      }
+
+      function renderLive() {
+        document.getElementById("app").innerHTML = `
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><span>ACTIVE PLAYERS (LAST 2 MIN)</span><span class="mute">${state.livePlayers.length} ONLINE</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Player</th><th>Location</th><th>Main Weapon</th><th class="num">RL</th><th class="num">MMR</th></tr></thead>
+              <tbody>
+                ${state.livePlayers.length === 0
+            ? `<tr><td colspan="5" class="empty">NO ACTIVE PLAYERS RIGHT NOW</td></tr>`
+            : state.livePlayers.map(p => {
+              const mainW = (p.weapons || []).find(w => !isEmptyWeapon(w));
+              const loc = p.telemetry?.last_location || p.last_location || "Unknown";
+              return `
+                        <tr class="clickable" data-steam="${esc(p.steam_id)}">
+                          <td>
+                            <div class="steam-cell">
+                              ${renderSteamAvatarHtml(p.steam_id, false)}
+                              <div class="steam-meta"><b>${esc(getSteamDisplayName(p.steam_id, p.name))}</b></div>
+                            </div>
+                          </td>
+                          <td class="dim">${esc(loc)}</td>
+                          <td class="mono dim">${mainW ? esc(resolveName("weapon", mainW)) : "-"}</td>
+                          <td class="num">${p.level || "-"}</td>
+                          <td class="num"><b>${fmtNum(p.mmr)}</b></td>
+                        </tr>`;
+            }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span>ACTIVE BOUNTIES</span><span class="mute">${state.bounties.length} ACTIVE</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Bounty ID</th><th>Host / Targets</th><th class="num">Reward</th></tr></thead>
+              <tbody>
+                ${state.bounties.length === 0
+            ? `<tr><td colspan="3" class="empty">NO ACTIVE BOUNTIES</td></tr>`
+            : state.bounties.map(b => `
+                      <tr>
+                        <td class="mono mute">${esc(b.bounty_id || b.id)}</td>
+                        <td>${esc(b.host_name || b.target_name || "Gank Squad")}</td>
+                        <td class="num"><b>+${fmtNum(b.reward || b.mmr_reward || 0)} MMR</b></td>
+                      </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>RECENT KILL FEED</span><span class="mute">${state.killFeed.length} EVENTS</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:150px">Time</th><th>Killer</th><th>Victim</th><th>Weapon</th></tr></thead>
+            <tbody>
+              ${state.killFeed.length === 0
+            ? `<tr><td colspan="4" class="empty">NO RECENT KILL FEED EVENTS</td></tr>`
+            : state.killFeed.map(k => `
+                    <tr>
+                      <td class="mono mute">${esc((k.created_at || "").replace("T", " ").slice(0, 19))}</td>
+                      <td><b>${esc(k.killer_name || k.killer || "-")}</b></td>
+                      <td class="dim">${esc(k.victim_name || k.victim || "-")}</td>
+                      <td class="mono dim">${esc(k.weapon_name || k.weapon || "-")}</td>
+                    </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+
+        document.querySelectorAll("tr.clickable").forEach(tr => tr.addEventListener("click", () => go(`#player/${tr.dataset.steam}`)));
+      }
+
+      async function render() {
+        parseHash();
+        updateNavHighlight();
+        if (state.route === "player" && state.param) return renderPlayerProfile(state.param);
+        if (state.route === "weapons") return renderMetaTierlist();
+        if (state.route === "setups") return renderWeeklySetups();
+        if (state.route === "invaders") return renderInvaders();
+        if (state.route === "live") return renderLive();
+        return renderLeaderboard();
+      }
+
+      // --- BOOT ---
+      document.querySelectorAll("#mainNav .nav-btn").forEach(btn => {
+        btn.addEventListener("click", () => go(`#${btn.dataset.route}`));
+      });
+      document.getElementById("btnRefresh").addEventListener("click", async () => {
+        state.seasonalCache = {};
+        state.playerEquipCache = {};
+        state.playerSetupsCache = {};
+        await loadCoreData();
+        render();
+        toast("DATA REFRESHED");
+      });
+      window.addEventListener("hashchange", render);
+
+      (async () => {
+        await loadItemLookup();
+        await loadCoreData();
+        render();
+      })();
+    })();
+  </script>
+</body>
+
+</html>
