@@ -21,9 +21,9 @@ export default async function handler(req, res) {
 
   try {
     if (action === 'get_config') {
-      return res.status(200).json({ 
-        supabase_url: process.env.SUPABASE_URL, 
-        supabase_anon_key: process.env.SUPABASE_ANON_KEY 
+      return res.status(200).json({
+        supabase_url: process.env.SUPABASE_URL,
+        supabase_anon_key: process.env.SUPABASE_ANON_KEY
       });
     }
 
@@ -62,6 +62,31 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true });
     }
 
+    if (action === 'give_item') {
+      const { steam_id, item } = payload || {};
+      if (!steam_id || !item || item.id === undefined) {
+        return res.status(400).json({ error: 'Missing steam_id or item' });
+      }
+      const { data: player, error: fetchErr } = await supabase
+        .from('players')
+        .select('pending_items')
+        .eq('steam_id', String(steam_id))
+        .single();
+      if (fetchErr || !player) {
+        return res.status(404).json({ error: 'Player not found' });
+      }
+      const pending = Array.isArray(player.pending_items) ? [...player.pending_items] : [];
+      pending.push(item);
+      const { error: updErr } = await supabase
+        .from('players')
+        .update({ pending_items: pending })
+        .eq('steam_id', String(steam_id));
+      if (updErr) {
+        return res.status(500).json({ error: 'Failed to queue item', details: updErr.message });
+      }
+      return res.status(200).json({ success: true, message: 'Item queued for delivery.', pending_count: pending.length });
+    }
+
     if (action === 'get_season') {
       const { data: currentSeason } = await supabase.from('seasons').select('*').eq('status', 'active').order('season_id', { ascending: false }).limit(1).single();
       return res.status(200).json(currentSeason || null);
@@ -76,41 +101,41 @@ export default async function handler(req, res) {
     if (action === 'update_season') {
       const { data } = payload;
       if (!data) return res.status(400).json({ error: 'Missing data' });
-      
+
       const { data: currentSeason } = await supabase.from('seasons').select('*').eq('status', 'active').order('season_id', { ascending: false }).limit(1).single();
       if (currentSeason) {
-         await supabase.from('seasons').update(data).eq('season_id', currentSeason.season_id);
+        await supabase.from('seasons').update(data).eq('season_id', currentSeason.season_id);
       }
       return res.status(200).json({ success: true });
     }
 
     if (action === 'restart_season' || action === 'end_season') {
       const { data, error } = await supabase.rpc('rpc_restart_season');
-      
+
       if (error) {
         console.error('[ADMIN] Season Restart Error:', error);
         return res.status(500).json({ error: 'Supabase RPC Error', details: error.message });
       }
-      
+
       if (data && !data.success) {
-         return res.status(400).json({ error: data.error || 'Failed to restart season' });
+        return res.status(400).json({ error: data.error || 'Failed to restart season' });
       }
-      
+
       return res.status(200).json({ success: true, message: 'Sezon başarıyla bitti, veriler arşivlendi, ödüller dağıtıldı ve yeni sezon başladı!' });
     }
 
     if (action === 'create_broadcast') {
       const { data } = payload;
       if (!data) return res.status(400).json({ error: 'Missing data' });
-      
+
       const insertData = {
-          title: data.title,
-          message: data.message,
-          expires_at: Date.now() + (data.duration_seconds * 1000),
-          sound: data.sound,
-          target_steam_ids: data.target_steam_ids
+        title: data.title,
+        message: data.message,
+        expires_at: Date.now() + (data.duration_seconds * 1000),
+        sound: data.sound,
+        target_steam_ids: data.target_steam_ids
       };
-      
+
       await supabase.from('broadcasts').insert(insertData);
       return res.status(200).json({ success: true });
     }
@@ -138,24 +163,44 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true });
     }
 
-    // --- BANS ---
+    // --- BANS (schema uses `value`, `reason`, `banned_at` matching api/license/validate.js) ---
     if (action === 'get_bans') {
-      const { data: bans } = await supabase.from('bans').select('*').order('created_at', { ascending: false });
-      return res.status(200).json(bans || []);
+      const { data: bans, error } = await supabase.from('bans').select('*').order('banned_at', { ascending: false });
+      if (error) {
+        // Fallback if banned_at column does not exist on older table
+        const { data: fallbackBans, error: fbErr } = await supabase.from('bans').select('*');
+        if (fbErr) return res.status(500).json({ error: 'Failed to fetch bans', details: fbErr.message });
+        return res.status(200).json((fallbackBans || []).map(b => ({
+          ...b,
+          value: b.value || b.steam_id,
+          steam_id: b.value || b.steam_id,
+          created_at: b.banned_at || b.created_at || null
+        })));
+      }
+      return res.status(200).json((bans || []).map(b => ({
+        ...b,
+        value: b.value || b.steam_id,
+        steam_id: b.value || b.steam_id,
+        created_at: b.banned_at || b.created_at || null
+      })));
     }
     if (action === 'ban_player') {
-      const { steam_id, reason, expires_at } = payload;
-      if (!steam_id) return res.status(400).json({ error: 'Missing steam_id' });
-      await supabase.from('bans').insert({ steam_id, reason: reason || 'Banned by admin', expires_at: expires_at || null });
-      
-      // Also kick the player immediately by modifying their memory/state if needed
-      // (This can be handled via live broadcast or memory injection in C++)
+      const targetValue = String(payload?.value || payload?.steam_id || '').trim();
+      const reason = payload?.reason || 'Banned by admin';
+      if (!targetValue) return res.status(400).json({ error: 'Missing steam_id / HWID value' });
+      const { error } = await supabase.from('bans').upsert({
+        value: targetValue,
+        reason,
+        banned_at: new Date().toISOString()
+      }, { onConflict: 'value' });
+      if (error) return res.status(500).json({ error: 'Failed to ban player', details: error.message });
       return res.status(200).json({ success: true });
     }
     if (action === 'unban_player') {
-      const { steam_id } = payload;
-      if (!steam_id) return res.status(400).json({ error: 'Missing steam_id' });
-      await supabase.from('bans').delete().eq('steam_id', steam_id);
+      const targetValue = String(payload?.value || payload?.steam_id || '').trim();
+      if (!targetValue) return res.status(400).json({ error: 'Missing steam_id / HWID value' });
+      const { error } = await supabase.from('bans').delete().eq('value', targetValue);
+      if (error) return res.status(500).json({ error: 'Failed to unban player', details: error.message });
       return res.status(200).json({ success: true });
     }
 
@@ -178,7 +223,7 @@ export default async function handler(req, res) {
     }
     if (action === 'clear_bounties') {
       // Delete all past bounties
-      await supabase.from('bounties').delete().neq('bounty_id', '0'); 
+      await supabase.from('bounties').delete().neq('bounty_id', '0');
       return res.status(200).json({ success: true });
     }
     if (action === 'manual_bounty_kill') {
