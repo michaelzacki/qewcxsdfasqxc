@@ -53,6 +53,21 @@ export default async function handler(req, res) {
     }
   }
 
+  // GET: Public recent kill feed (uses service key so RLS never hides public kill feed events)
+  if (req.method === 'GET' && action === 'get_killfeed') {
+    try {
+      const { data: kills, error } = await supabase
+        .from('kill_feed')
+        .select('id, killer_name, victim_name, weapon, is_mod_user, created_at')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return res.status(200).json({ kills: kills || [] });
+    } catch (e) {
+      return res.status(500).json({ error: 'Supabase error', details: e.message });
+    }
+  }
+
   // POST Methods (all delegate to Supabase RPCs as single source of truth)
   if (req.method === 'POST') {
     const clientApiKey = req.headers['x-api-key'];
