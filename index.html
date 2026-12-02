@@ -520,6 +520,122 @@
       z-index: 999;
     }
 
+    /* LOBBY BROWSER */
+    .lb-kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 820px) {
+      .lb-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .lb-kpi {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      font-family: var(--mono);
+    }
+
+    .lb-kpi .k {
+      font-size: 10px;
+      color: var(--text-mute);
+      letter-spacing: 0.05em;
+    }
+
+    .lb-kpi .v {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .tag-ervs {
+      background: #1e2d1e;
+      color: #8ef08e;
+      border-color: #365936;
+    }
+
+    .tag-fc {
+      background: #302614;
+      color: #f5c969;
+      border-color: #6b5323;
+    }
+
+    .tag-dlc {
+      background: #261b30;
+      color: #cfa8ff;
+      border-color: #4f3866;
+    }
+
+    .tag-modless {
+      background: #181818;
+      color: #9c9c9c;
+      border-color: #333;
+    }
+
+    .ping-good {
+      color: #7ae582;
+      font-weight: 700;
+    }
+
+    .ping-mid {
+      color: #f2c94c;
+      font-weight: 700;
+    }
+
+    .ping-bad {
+      color: #eb5757;
+      font-weight: 700;
+    }
+
+    .lb-members {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 3px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .lb-flags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 3px;
+    }
+
+    input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+      width: 68px;
+    }
+
+    input[type="number"]:focus {
+      border-color: var(--text-dim);
+    }
+
+    .lb-chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      cursor: pointer;
+      user-select: none;
+      padding: 0 4px;
+    }
+
     footer {
       margin-top: 20px;
       padding-top: 10px;
@@ -545,6 +661,7 @@
         <button class="nav-btn" data-route="setups">Weekly Setups</button>
         <button class="nav-btn" data-route="invaders">Invaders</button>
         <button class="nav-btn" data-route="live">Live World</button>
+        <button class="nav-btn" data-route="lobbies">Lobby Browser</button>
       </nav>
     </header>
 
@@ -554,6 +671,7 @@
         <span>ENDS: <b id="stEnds">--</b></span>
         <span>PLAYERS: <b id="stPlayers">--</b></span>
         <span>LIVE NOW: <b id="stLive">--</b></span>
+        <span>LOBBIES: <b id="stLobbies">--</b></span>
         <span>SYNC: <b id="stTime">--</b></span>
       </div>
       <div>
@@ -595,6 +713,23 @@
         players: [],
         playersById: {},
         livePlayers: [],
+        liveLobbies: [],
+        lobbiesServerTime: 0,
+        lobbiesTimer: null,
+        lobbyFilter: {
+          type: "all",       // all | ervs | modless | fc
+          bracket: "all",    // all | 0..8
+          weapon: "all",     // all | 0..3
+          dlc: "all",        // all | base | dlc
+          minRl: "",
+          maxRl: "",
+          includeUnknownRl: true,
+          region: (typeof localStorage !== "undefined" && localStorage.getItem("ervs_viewer_region")) || "EU-EAST",
+          maxPing: "any",    // any | 60 | 100 | 140 | 180 | 250
+          openSlotsOnly: false,
+          search: "",
+          autoRefresh: true
+        },
         bounties: [],
         killFeed: [],
         weaponTierlist: [],
@@ -813,14 +948,29 @@
         return bundle;
       }
 
+      async function fetchLobbiesOnly() {
+        try {
+          const res = await apiGet("events?action=get_lobbies");
+          if (res && Array.isArray(res.lobbies)) {
+            state.liveLobbies = res.lobbies;
+            state.lobbiesServerTime = Number(res.server_time || Date.now());
+            const el = document.getElementById("stLobbies");
+            if (el) el.textContent = String(state.liveLobbies.length);
+            return true;
+          }
+        } catch (e) { /* keep last known list */ }
+        return false;
+      }
+
       async function loadCoreData() {
-        const [playersRes, seasonRes, liveRes, bountyRes, kfRes, invRes] = await Promise.allSettled([
+        const [playersRes, seasonRes, liveRes, bountyRes, kfRes, invRes, lobbyRes] = await Promise.allSettled([
           apiGet("sync"),
           apiGet("sync?action=season"),
           apiGet("events?action=get_live_players"),
           apiGet("events?action=get_bounties"),
           apiGet("events?action=get_killfeed"),
-          sbGet("v_invader_tierlist?select=*&limit=100")
+          sbGet("v_invader_tierlist?select=*&limit=100"),
+          apiGet("events?action=get_lobbies")
         ]);
 
         if (playersRes.status === "fulfilled" && playersRes.value) {
@@ -865,6 +1015,12 @@
           state.killFeed = Array.isArray(kfRes.value) ? kfRes.value : (kfRes.value?.kills || []);
         }
         if (invRes.status === "fulfilled" && Array.isArray(invRes.value)) state.invaderTierlist = invRes.value;
+        if (lobbyRes.status === "fulfilled" && lobbyRes.value && Array.isArray(lobbyRes.value.lobbies)) {
+          state.liveLobbies = lobbyRes.value.lobbies;
+          state.lobbiesServerTime = Number(lobbyRes.value.server_time || Date.now());
+        }
+        const stLobbiesEl = document.getElementById("stLobbies");
+        if (stLobbiesEl) stLobbiesEl.textContent = String(state.liveLobbies.length);
 
         const curSid = getActiveSeasonId();
         const seasonal = await loadSeasonalAnalytics(curSid, true);
@@ -1761,14 +1917,431 @@
         document.querySelectorAll("tr.clickable").forEach(tr => tr.addEventListener("click", () => go(`#player/${tr.dataset.steam}`)));
       }
 
+      // --- LOBBY BROWSER (ERVS + MODLESS SEAMLESS CO-OP) ---
+      const RL_BRACKETS = {
+        0: { label: "1–20", min: 1, max: 20 },
+        1: { label: "21–40", min: 21, max: 40 },
+        2: { label: "41–70", min: 41, max: 70 },
+        3: { label: "71–100", min: 71, max: 100 },
+        4: { label: "101–125", min: 101, max: 125 },
+        5: { label: "126–150", min: 126, max: 150 },
+        6: { label: "151–200", min: 151, max: 200 },
+        7: { label: "201–300", min: 201, max: 300 },
+        8: { label: "301+", min: 301, max: 713 }
+      };
+
+      const WEAPON_TIERS = {
+        0: "+0–4",
+        1: "+5–12",
+        2: "+13–21",
+        3: "+22–25"
+      };
+
+      // Estimated inter-region Valve SDR latency matrix (ms)
+      const REGION_PING_MATRIX = {
+        "EU-EAST": { "EU-EAST": 28, "EU-CENTRAL": 45, "EU-WEST": 68, "ME-AF": 85, "NA-EAST": 135, "NA-WEST": 195, "SA": 235, "ASIA": 215, "OCE": 295 },
+        "EU-CENTRAL": { "EU-EAST": 45, "EU-CENTRAL": 24, "EU-WEST": 38, "ME-AF": 110, "NA-EAST": 105, "NA-WEST": 165, "SA": 215, "ASIA": 225, "OCE": 290 },
+        "EU-WEST": { "EU-EAST": 68, "EU-CENTRAL": 38, "EU-WEST": 22, "ME-AF": 130, "NA-EAST": 88, "NA-WEST": 150, "SA": 195, "ASIA": 240, "OCE": 295 },
+        "NA-EAST": { "EU-EAST": 135, "EU-CENTRAL": 105, "EU-WEST": 88, "ME-AF": 185, "NA-EAST": 25, "NA-WEST": 75, "SA": 135, "ASIA": 190, "OCE": 230 },
+        "NA-WEST": { "EU-EAST": 195, "EU-CENTRAL": 165, "EU-WEST": 150, "ME-AF": 245, "NA-EAST": 75, "NA-WEST": 24, "SA": 165, "ASIA": 130, "OCE": 165 },
+        "ASIA": { "EU-EAST": 215, "EU-CENTRAL": 225, "EU-WEST": 240, "ME-AF": 145, "NA-EAST": 190, "NA-WEST": 130, "SA": 295, "ASIA": 35, "OCE": 115 },
+        "SA": { "EU-EAST": 235, "EU-CENTRAL": 215, "EU-WEST": 195, "ME-AF": 270, "NA-EAST": 135, "NA-WEST": 165, "SA": 32, "ASIA": 295, "OCE": 275 },
+        "OCE": { "EU-EAST": 295, "EU-CENTRAL": 290, "EU-WEST": 295, "ME-AF": 235, "NA-EAST": 230, "NA-WEST": 165, "SA": 275, "ASIA": 115, "OCE": 28 }
+      };
+
+      const DIST_BUCKET_EST = {
+        close: { label: "CLOSE", estMs: 45 },
+        default: { label: "NEARBY", estMs: 85 },
+        far: { label: "FAR", estMs: 150 },
+        worldwide: { label: "WORLDWIDE", estMs: null }
+      };
+
+      function estimateLobbyPingMs(lobby, viewerRegion) {
+        if (lobby.region_tag && REGION_PING_MATRIX[viewerRegion] && REGION_PING_MATRIX[viewerRegion][lobby.region_tag] != null) {
+          return { ms: REGION_PING_MATRIX[viewerRegion][lobby.region_tag], kind: "pop" };
+        }
+        const b = lobby.distance_bucket && DIST_BUCKET_EST[lobby.distance_bucket];
+        if (b && b.estMs != null) {
+          return { ms: b.estMs, kind: "bucket" };
+        }
+        return { ms: null, kind: "none" };
+      }
+
+      function fmtAgoSec(lastSeenMs) {
+        const ref = state.lobbiesServerTime || Date.now();
+        const s = Math.max(0, Math.floor((ref - Number(lastSeenMs || 0)) / 1000));
+        if (s < 60) return `${s}s ago`;
+        return `${Math.floor(s / 60)}m ${s % 60}s ago`;
+      }
+
+      function filterLobbies(list) {
+        const f = state.lobbyFilter;
+        const minRlVal = f.minRl !== "" ? Number(f.minRl) : null;
+        const maxRlVal = f.maxRl !== "" ? Number(f.maxRl) : null;
+        const maxPingVal = f.maxPing !== "any" ? Number(f.maxPing) : null;
+        const q = (f.search || "").trim().toLowerCase();
+
+        return list.filter(lb => {
+          if (f.type === "ervs" && !lb.is_ervs) return false;
+          if (f.type === "modless" && lb.is_ervs) return false;
+          if (f.type === "fc" && !lb.is_fight_club) return false;
+
+          if (f.bracket !== "all") {
+            const wantB = Number(f.bracket);
+            if (lb.rl_bracket !== wantB) {
+              // Also allow exact host_rl match into bracket if rl_bracket missing
+              const bDef = RL_BRACKETS[wantB];
+              if (!(lb.host_rl && bDef && lb.host_rl >= bDef.min && lb.host_rl <= bDef.max)) return false;
+            }
+          }
+
+          if (minRlVal != null || maxRlVal != null) {
+            const lo = minRlVal != null ? minRlVal : 1;
+            const hi = maxRlVal != null ? maxRlVal : 713;
+            if (lb.host_rl != null) {
+              if (lb.host_rl < lo || lb.host_rl > hi) return false;
+            } else if (lb.rl_bracket != null && RL_BRACKETS[lb.rl_bracket]) {
+              const b = RL_BRACKETS[lb.rl_bracket];
+              // Keep modless lobby if its RL bracket overlaps the requested [lo, hi] range
+              if (b.max < lo || b.min > hi) return false;
+            } else if (!f.includeUnknownRl) {
+              return false;
+            }
+          }
+
+          if (f.weapon !== "all" && lb.weapon_tier !== Number(f.weapon)) return false;
+          if (f.dlc === "base" && lb.is_dlc === true) return false;
+          if (f.dlc === "dlc" && lb.is_dlc !== true) return false;
+
+          if (f.openSlotsOnly && Number(lb.member_count || 1) >= Number(lb.max_members || 6)) return false;
+
+          if (maxPingVal != null) {
+            const est = estimateLobbyPingMs(lb, f.region);
+            if (est.ms == null || est.ms > maxPingVal) return false;
+          }
+
+          if (q) {
+            const membersText = Array.isArray(lb.members) ? lb.members.map(m => m.name || "").join(" ") : "";
+            const flagsText = lb.custom_flags ? Object.entries(lb.custom_flags).map(([k, v]) => `${k}=${v}`).join(" ") : "";
+            const hay = `${lb.host_name || ""} ${lb.zone_name || ""} ${lb.lobby_id || ""} ${lb.region_tag || ""} ${lb.pop_code || ""} ${membersText} ${flagsText}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+
+          return true;
+        });
+      }
+
+      function renderLobbiesTableContent() {
+        const tbody = document.getElementById("lbTbody");
+        const kpiWrap = document.getElementById("lbKpis");
+        const countEl = document.getElementById("lbCount");
+        if (!tbody) return;
+
+        const all = state.liveLobbies || [];
+        const filtered = filterLobbies(all);
+        const ervsCnt = all.filter(x => x.is_ervs).length;
+        const modlessCnt = all.length - ervsCnt;
+        const fcCnt = all.filter(x => x.is_fight_club).length;
+        const totalPl = all.reduce((s, x) => s + Number(x.member_count || 0), 0);
+
+        if (kpiWrap) {
+          kpiWrap.innerHTML = `
+            <div class="lb-kpi"><div class="k">PUBLIC LOBBIES</div><div class="v">${all.length}</div></div>
+            <div class="lb-kpi"><div class="k">ERVS LOBBIES</div><div class="v">${ervsCnt}</div></div>
+            <div class="lb-kpi"><div class="k">MODLESS SEAMLESS</div><div class="v">${modlessCnt}</div></div>
+            <div class="lb-kpi"><div class="k">FIGHT CLUBS</div><div class="v">${fcCnt}</div></div>
+            <div class="lb-kpi"><div class="k">PLAYERS IN LOBBIES</div><div class="v">${totalPl}</div></div>
+          `;
+        }
+        if (countEl) {
+          countEl.textContent = `SHOWING ${filtered.length} / ${all.length} ACTIVE`;
+        }
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty">${all.length === 0
+              ? "NO ACTIVE LOBBIES REPORTED YET — LIVE DATA APPEARS AUTOMATICALLY WHENEVER AT LEAST ONE ERVS USER IS ONLINE IN-GAME"
+              : "NO LOBBIES MATCH YOUR CURRENT FILTERS"
+            }</td></tr>`;
+          return;
+        }
+
+        const f = state.lobbyFilter;
+        tbody.innerHTML = filtered.map(lb => {
+          const isErvs = Boolean(lb.is_ervs);
+          const isFc = Boolean(lb.is_fight_club);
+          const isDlc = lb.is_dlc === true;
+          const mem = Number(lb.member_count || 1);
+          const maxM = Math.max(1, Number(lb.max_members || 6));
+          const pct = Math.min(100, Math.round((mem / maxM) * 100));
+
+          const badges = [
+            isErvs ? `<span class="tag tag-ervs">ERVS</span>` : `<span class="tag tag-modless">SEAMLESS</span>`,
+            isFc ? `<span class="tag tag-fc">FIGHT CLUB</span>` : "",
+            isDlc ? `<span class="tag tag-dlc">DLC</span>` : (lb.is_dlc === false ? `<span class="tag">BASE</span>` : "")
+          ].filter(Boolean).join(" ");
+
+          const hostLabel = lb.host_name
+            ? `<b>${esc(lb.host_name)}</b>`
+            : `<span class="dim">Seamless Host</span> <span class="mono mute" style="font-size:10px">#${esc(String(lb.lobby_id || "").slice(-6))}</span>`;
+
+          let membersHtml = "";
+          if (Array.isArray(lb.members) && lb.members.length > 0) {
+            const names = lb.members.map(m => m.is_host ? `<b>${esc(m.name || "Host")}</b> (Host)` : esc(m.name || "Player")).join(" · ");
+            membersHtml = `<div class="lb-members">Players: ${names}</div>`;
+          }
+
+          let flagsHtml = "";
+          if (lb.custom_flags && typeof lb.custom_flags === "object") {
+            const entries = Object.entries(lb.custom_flags);
+            if (entries.length > 0) {
+              flagsHtml = `<div class="lb-flags">${entries.map(([k, v]) => `<span class="tag">${esc(k)}=${esc(v)}</span>`).join("")}</div>`;
+            }
+          }
+
+          // RL & Weapon display
+          const bDef = lb.rl_bracket != null ? RL_BRACKETS[lb.rl_bracket] : null;
+          let rlMain = `<span class="mute">?</span>`;
+          let rlSub = "";
+          if (lb.host_rl != null) {
+            rlMain = `<b>RL ${lb.host_rl}</b>`;
+            if (bDef) rlSub = `<div class="mono mute" style="font-size:10px">Bracket ${bDef.label}</div>`;
+          } else if (bDef) {
+            rlMain = `<b>RL ${bDef.label}</b>`;
+          }
+          const wpText = (lb.weapon_tier != null && WEAPON_TIERS[lb.weapon_tier])
+            ? `<div class="mono dim" style="font-size:10px">Wpn ${WEAPON_TIERS[lb.weapon_tier]}</div>`
+            : "";
+
+          // Zone display
+          const zoneHtml = lb.zone_name
+            ? `<b>${esc(lb.zone_name)}</b>`
+            : `<span class="mute">${isDlc ? "Shadow of the Erdtree" : "Base Game (Unvisited)"}</span>`;
+
+          // Ping / Region display
+          const est = estimateLobbyPingMs(lb, f.region);
+          let pingHtml = `<span class="mute">WORLDWIDE</span>`;
+          if (est.kind === "pop" && est.ms != null) {
+            const cls = est.ms <= 75 ? "ping-good" : (est.ms <= 145 ? "ping-mid" : "ping-bad");
+            const popLabel = lb.pop_code ? `${lb.region_tag} (${lb.pop_code.toUpperCase()})` : lb.region_tag;
+            pingHtml = `<span class="${cls}">~${est.ms} ms</span><div class="mono mute" style="font-size:10px">${esc(popLabel)}</div>`;
+          } else if (lb.distance_bucket && DIST_BUCKET_EST[lb.distance_bucket]) {
+            const b = DIST_BUCKET_EST[lb.distance_bucket];
+            const cls = b.estMs == null ? "mute" : (b.estMs <= 60 ? "ping-good" : (b.estMs <= 110 ? "ping-mid" : "ping-bad"));
+            pingHtml = `<span class="${cls}">${b.label}</span>${b.estMs ? `<div class="mono mute" style="font-size:10px">est. ~${b.estMs} ms</div>` : ""}`;
+          }
+
+          return `
+            <tr>
+              <td>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${hostLabel} ${badges}</div>
+                ${membersHtml}
+                ${flagsHtml}
+              </td>
+              <td>${zoneHtml}</td>
+              <td class="mono">${rlMain}${rlSub}${wpText}</td>
+              <td class="mono" style="min-width:92px">
+                <div><b>${mem}</b> / ${maxM}</div>
+                <div class="bar-track" style="margin-top:3px"><div class="bar-fill" style="width:${pct}%"></div></div>
+              </td>
+              <td class="mono">${pingHtml}</td>
+              <td class="mono" style="white-space:nowrap">
+                <div class="mute" style="font-size:10px;margin-bottom:3px">${fmtAgoSec(lb.last_seen_at)}</div>
+                <button class="btn lb-copy-btn" data-lid="${esc(lb.lobby_id)}" style="padding:2px 6px;font-size:10px">COPY ID</button>
+              </td>
+            </tr>`;
+        }).join("");
+
+        tbody.querySelectorAll(".lb-copy-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const lid = btn.dataset.lid || "";
+            if (navigator.clipboard && lid) {
+              navigator.clipboard.writeText(lid).then(() => toast(`COPIED LOBBY ID: ${lid}`)).catch(() => toast(lid));
+            } else {
+              toast(lid);
+            }
+          });
+        });
+      }
+
+      function stopLobbiesAutoRefresh() {
+        if (state.lobbiesTimer) {
+          clearInterval(state.lobbiesTimer);
+          state.lobbiesTimer = null;
+        }
+      }
+
+      function startLobbiesAutoRefresh() {
+        stopLobbiesAutoRefresh();
+        if (!state.lobbyFilter.autoRefresh) return;
+        state.lobbiesTimer = setInterval(async () => {
+          if (state.route !== "lobbies") { stopLobbiesAutoRefresh(); return; }
+          await fetchLobbiesOnly();
+          renderLobbiesTableContent();
+        }, 15000);
+      }
+
+      function renderLobbies() {
+        const f = state.lobbyFilter;
+        document.getElementById("app").innerHTML = `
+          <div class="lb-kpis" id="lbKpis"></div>
+          <div class="panel">
+            <div class="panel-head">
+              <span>PUBLIC SEAMLESS &amp; ERVS LOBBY BROWSER</span>
+              <span class="mute" id="lbCount">--</span>
+            </div>
+            <div class="toolbar">
+              <select id="lbType" title="Lobby Type">
+                <option value="all" ${f.type === "all" ? "selected" : ""}>Type: All</option>
+                <option value="ervs" ${f.type === "ervs" ? "selected" : ""}>ERVS Only</option>
+                <option value="modless" ${f.type === "modless" ? "selected" : ""}>Modless Seamless</option>
+                <option value="fc" ${f.type === "fc" ? "selected" : ""}>Fight Club Only</option>
+              </select>
+
+              <select id="lbBracket" title="Seamless RL Bracket">
+                <option value="all" ${f.bracket === "all" ? "selected" : ""}>RL Bracket: All</option>
+                ${Object.entries(RL_BRACKETS).map(([k, v]) => `<option value="${k}" ${String(f.bracket) === k ? "selected" : ""}>RL ${v.label}</option>`).join("")}
+              </select>
+
+              <input type="number" id="lbMinRl" min="1" max="713" placeholder="Min RL" value="${esc(f.minRl)}" title="Minimum Rune Level (e.g. 125)">
+              <input type="number" id="lbMaxRl" min="1" max="713" placeholder="Max RL" value="${esc(f.maxRl)}" title="Maximum Rune Level (e.g. 150)">
+
+              <select id="lbWeapon" title="Weapon Upgrade Tier">
+                <option value="all" ${f.weapon === "all" ? "selected" : ""}>Wpn: All</option>
+                ${Object.entries(WEAPON_TIERS).map(([k, v]) => `<option value="${k}" ${String(f.weapon) === k ? "selected" : ""}>Wpn ${v}</option>`).join("")}
+              </select>
+
+              <select id="lbDlc" title="Base Game / DLC">
+                <option value="all" ${f.dlc === "all" ? "selected" : ""}>Content: All</option>
+                <option value="base" ${f.dlc === "base" ? "selected" : ""}>Base Game</option>
+                <option value="dlc" ${f.dlc === "dlc" ? "selected" : ""}>DLC (SotE)</option>
+              </select>
+
+              <select id="lbRegion" title="Your Region (for ping estimation)">
+                ${Object.keys(REGION_PING_MATRIX).map(r => `<option value="${r}" ${f.region === r ? "selected" : ""}>You: ${r}</option>`).join("")}
+              </select>
+
+              <select id="lbMaxPing" title="Max Estimated Ping">
+                <option value="any" ${f.maxPing === "any" ? "selected" : ""}>Ping: Any</option>
+                <option value="60" ${f.maxPing === "60" ? "selected" : ""}>≤ 60 ms</option>
+                <option value="100" ${f.maxPing === "100" ? "selected" : ""}>≤ 100 ms</option>
+                <option value="140" ${f.maxPing === "140" ? "selected" : ""}>≤ 140 ms</option>
+                <option value="180" ${f.maxPing === "180" ? "selected" : ""}>≤ 180 ms</option>
+                <option value="250" ${f.maxPing === "250" ? "selected" : ""}>≤ 250 ms</option>
+              </select>
+
+              <input type="text" id="lbSearch" placeholder="Search host, player, zone, flag..." value="${esc(f.search)}" style="min-width:190px;flex:1">
+            </div>
+            <div class="toolbar" style="padding-top:6px;padding-bottom:6px;justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <label class="lb-chk"><input type="checkbox" id="lbOpenOnly" ${f.openSlotsOnly ? "checked" : ""}> Open Slots Only</label>
+                <label class="lb-chk"><input type="checkbox" id="lbIncUnkRl" ${f.includeUnknownRl ? "checked" : ""}> Include Unknown RL</label>
+                <label class="lb-chk"><input type="checkbox" id="lbAutoRef" ${f.autoRefresh ? "checked" : ""}> Auto-Refresh (15s)</label>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <button class="btn" id="lbPreset125">RL 125–150</button>
+                <button class="btn" id="lbClearFlt">RESET</button>
+                <button class="btn" id="lbRefreshNow">SCAN NOW</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Host / Players</th>
+                    <th>Zone / Map</th>
+                    <th>RL / Weapon</th>
+                    <th>Players</th>
+                    <th>Ping / Region</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="lbTbody"></tbody>
+              </table>
+            </div>
+            <div class="notice">
+              <b>LIVE TELEMETRY NOTE:</b> Public invasion-open Seamless Co-op &amp; ERVS lobbies are indexed automatically by online ERVS clients. Exact Host RL, Zone/Map, Valve SDR Ping, and Steam player names are always live for ERVS hosts and any modless lobby recently visited by an ERVS player; unvisited modless lobbies show their live Seamless RL bracket, weapon tier, DLC flag, player count, and distance tier.
+            </div>
+          </div>`;
+
+        const bindSel = (id, key) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener("change", () => {
+            state.lobbyFilter[key] = el.value;
+            if (key === "region" && typeof localStorage !== "undefined") localStorage.setItem("ervs_viewer_region", el.value);
+            renderLobbiesTableContent();
+          });
+        };
+        bindSel("lbType", "type");
+        bindSel("lbBracket", "bracket");
+        bindSel("lbWeapon", "weapon");
+        bindSel("lbDlc", "dlc");
+        bindSel("lbRegion", "region");
+        bindSel("lbMaxPing", "maxPing");
+
+        const bindInp = (id, key) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener("input", () => {
+            state.lobbyFilter[key] = el.value;
+            renderLobbiesTableContent();
+          });
+        };
+        bindInp("lbMinRl", "minRl");
+        bindInp("lbMaxRl", "maxRl");
+        bindInp("lbSearch", "search");
+
+        document.getElementById("lbOpenOnly").addEventListener("change", (e) => {
+          state.lobbyFilter.openSlotsOnly = e.target.checked;
+          renderLobbiesTableContent();
+        });
+        document.getElementById("lbIncUnkRl").addEventListener("change", (e) => {
+          state.lobbyFilter.includeUnknownRl = e.target.checked;
+          renderLobbiesTableContent();
+        });
+        document.getElementById("lbAutoRef").addEventListener("change", (e) => {
+          state.lobbyFilter.autoRefresh = e.target.checked;
+          if (e.target.checked) startLobbiesAutoRefresh();
+          else stopLobbiesAutoRefresh();
+        });
+        document.getElementById("lbPreset125").addEventListener("click", () => {
+          state.lobbyFilter.minRl = "125";
+          state.lobbyFilter.maxRl = "150";
+          state.lobbyFilter.bracket = "all";
+          renderLobbies();
+        });
+        document.getElementById("lbClearFlt").addEventListener("click", () => {
+          state.lobbyFilter.type = "all";
+          state.lobbyFilter.bracket = "all";
+          state.lobbyFilter.weapon = "all";
+          state.lobbyFilter.dlc = "all";
+          state.lobbyFilter.minRl = "";
+          state.lobbyFilter.maxRl = "";
+          state.lobbyFilter.maxPing = "any";
+          state.lobbyFilter.openSlotsOnly = false;
+          state.lobbyFilter.search = "";
+          renderLobbies();
+        });
+        document.getElementById("lbRefreshNow").addEventListener("click", async () => {
+          await fetchLobbiesOnly();
+          renderLobbiesTableContent();
+          toast("LOBBIES UPDATED");
+        });
+
+        renderLobbiesTableContent();
+        startLobbiesAutoRefresh();
+      }
+
       async function render() {
         parseHash();
         updateNavHighlight();
+        if (state.route !== "lobbies") stopLobbiesAutoRefresh();
         if (state.route === "player" && state.param) return renderPlayerProfile(state.param);
         if (state.route === "weapons") return renderMetaTierlist();
         if (state.route === "setups") return renderWeeklySetups();
         if (state.route === "invaders") return renderInvaders();
         if (state.route === "live") return renderLive();
+        if (state.route === "lobbies") return renderLobbies();
         return renderLeaderboard();
       }
 
