@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const SECRET_API_KEY = process.env.API_SECRET_KEY;
 
-export default async function handler(req, res) { 
+export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-api-key');
@@ -68,6 +68,28 @@ export default async function handler(req, res) {
     }
   }
 
+  // GET: Active Seamless & ERVS public lobbies (seen in last 95 seconds)
+  if (req.method === 'GET' && action === 'get_lobbies') {
+    res.setHeader('Cache-Control', 's-maxage=5, stale-while-revalidate=15');
+    try {
+      const now = Date.now();
+      const cutoff = now - 95000;
+      const { data: lobbies, error } = await supabase
+        .from('live_lobbies')
+        .select('lobby_id, is_ervs, is_fight_club, host_steam_id, host_name, host_rl, rl_bracket, weapon_tier, is_dlc, map_id, zone_name, member_count, max_members, members, ping_loc, pop_code, region_tag, distance_bucket, custom_flags, source, first_seen_at, last_seen_at')
+        .gt('last_seen_at', cutoff)
+        .order('is_ervs', { ascending: false })
+        .order('is_fight_club', { ascending: false })
+        .order('member_count', { ascending: false })
+        .order('last_seen_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      return res.status(200).json({ lobbies: lobbies || [], server_time: now });
+    } catch (e) {
+      return res.status(500).json({ error: 'Supabase error', details: e.message });
+    }
+  }
+
   // POST Methods (all delegate to Supabase RPCs as single source of truth)
   if (req.method === 'POST') {
     const clientApiKey = req.headers['x-api-key'];
@@ -122,6 +144,40 @@ export default async function handler(req, res) {
     // Intentionally disabled for optimization
     if (action === 'kill_event') {
       return res.status(200).json({ status: 'killfeed_disabled_for_optimization' });
+    }
+
+    // POST: Upsert scanned / hosted / enriched public Seamless & ERVS lobbies
+    if (action === 'report_lobbies') {
+      const lobbies = Array.isArray(body.lobbies) ? body.lobbies : [];
+      if (lobbies.length === 0) {
+        return res.status(200).json({ ok: true, upserted: 0 });
+      }
+      const capped = lobbies.slice(0, 80);
+      try {
+        const { data, error } = await supabase.rpc('rpc_upsert_live_lobbies', {
+          p_lobbies: capped
+        });
+        if (error) throw error;
+        return res.status(200).json(data || { ok: true, upserted: capped.length });
+      } catch (err) {
+        return res.status(500).json({ error: 'Supabase error during report_lobbies', details: err.message });
+      }
+    }
+
+    // POST: Remove a closed ERVS host lobby immediately when host separates/leaves
+    if (action === 'close_lobby') {
+      const lobbyId = body.lobby_id ? String(body.lobby_id).trim() : '';
+      if (!lobbyId) return res.status(400).json({ error: 'Missing lobby_id' });
+      try {
+        const { error } = await supabase
+          .from('live_lobbies')
+          .delete()
+          .eq('lobby_id', lobbyId);
+        if (error) throw error;
+        return res.status(200).json({ ok: true });
+      } catch (err) {
+        return res.status(500).json({ error: 'Supabase error during close_lobby', details: err.message });
+      }
     }
 
     // Lightweight read-only heartbeat
