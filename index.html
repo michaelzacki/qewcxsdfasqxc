@@ -635,6 +635,42 @@
       user-select: none;
       padding: 0 4px;
     }
+    .btn-invade {
+      background: #4a1515;
+      color: #ffd6d6;
+      border-color: #8f2b2b;
+      font-weight: 700;
+      padding: 3px 8px;
+      font-size: 10px;
+    }
+    .btn-invade:hover:not(:disabled) {
+      background: #731d1d;
+      color: #ffffff;
+      border-color: #d14747;
+    }
+    .btn-invade:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    .bridge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .bridge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      background: #666;
+    }
+    .bridge-pill.on { border-color: #365936; color: #8ef08e; }
+    .bridge-pill.on .bridge-dot { background: #5ce65c; box-shadow: 0 0 6px #5ce65c; }
 
     footer {
       margin-top: 20px;
@@ -716,6 +752,14 @@
         liveLobbies: [],
         lobbiesServerTime: 0,
         lobbiesTimer: null,
+        bridge: {
+          connected: false,
+          rl: 0,
+          in_lobby: false,
+          searching: false,
+          can_invade: false,
+          exactPings: {}
+        },
         lobbyFilter: {
           type: "all",       // all | ervs | modless | fc
           bracket: "all",    // all | 0..8
@@ -1956,7 +2000,90 @@
         worldwide: { label: "WORLDWIDE", estMs: null }
       };
 
+      const BRIDGE_BASE = "http://127.0.0.1:47392";
+
+      async function pollLocalBridge() {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 1400);
+          const res = await fetch(`${BRIDGE_BASE}/status`, { method: "GET", signal: ctrl.signal });
+          clearTimeout(t);
+          if (!res.ok) throw new Error("bridge_http");
+          const data = await res.json();
+          if (data && data.ok) {
+            state.bridge.connected = true;
+            state.bridge.rl = Number(data.rl || 0);
+            state.bridge.in_lobby = Boolean(data.in_lobby);
+            state.bridge.searching = Boolean(data.searching);
+            state.bridge.can_invade = Boolean(data.can_invade);
+            // Fetch exact local Valve SDR ms for any lobbies carrying ping_loc
+            const pingItems = (state.liveLobbies || [])
+              .filter(lb => lb.ping_loc && lb.lobby_id)
+              .slice(0, 64)
+              .map(lb => ({ id: String(lb.lobby_id), ping_loc: String(lb.ping_loc) }));
+            if (pingItems.length > 0) {
+              try {
+                const pRes = await fetch(`${BRIDGE_BASE}/estimate_pings`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ items: pingItems })
+                });
+                if (pRes.ok) {
+                  const pData = await pRes.json();
+                  if (pData && pData.ok && pData.pings) {
+                    state.bridge.exactPings = pData.pings;
+                  }
+                }
+              } catch (_) {}
+            }
+            return true;
+          }
+        } catch (_) {}
+        state.bridge.connected = false;
+        state.bridge.can_invade = false;
+        state.bridge.searching = false;
+        state.bridge.exactPings = {};
+        return false;
+      }
+
+      async function triggerBridgeInvade(lobbyId, btnEl) {
+        if (!state.bridge.connected) {
+          toast("GAME BRIDGE OFFLINE — LAUNCH ELDEN RING WITH ERVS");
+          return;
+        }
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = "INVADING..."; }
+        try {
+          const res = await fetch(`${BRIDGE_BASE}/invade`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lobby_id: String(lobbyId) })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            toast(`INVADE TRIGGERED -> #${String(lobbyId).slice(-6)}`);
+          } else if (data.error === "rate_limited") {
+            toast("WAIT 3 SECONDS BETWEEN INVADE REQUESTS");
+          } else if (data.error === "not_ready_in_own_world") {
+            toast("MUST BE IDLE IN YOUR OWN WORLD TO START INVADE");
+          } else {
+            toast(`INVADE FAILED: ${data.error || res.status}`);
+          }
+        } catch (_) {
+          toast("BRIDGE CONNECTION LOST — CHECK GAME");
+        } finally {
+          setTimeout(() => {
+            if (btnEl) { btnEl.disabled = !state.bridge.can_invade; btnEl.textContent = "INVADE"; }
+          }, 3000);
+        }
+      }
+
       function estimateLobbyPingMs(lobby, viewerRegion) {
+        const exact = state.bridge.connected && lobby.lobby_id != null
+          ? state.bridge.exactPings[String(lobby.lobby_id)]
+          : undefined;
+        if (typeof exact === "number" && exact >= 0) {
+          return { ms: exact, kind: "local_sdr" };
+        }
         if (lobby.region_tag && REGION_PING_MATRIX[viewerRegion] && REGION_PING_MATRIX[viewerRegion][lobby.region_tag] != null) {
           return { ms: REGION_PING_MATRIX[viewerRegion][lobby.region_tag], kind: "pop" };
         }
@@ -2038,7 +2165,29 @@
         if (!tbody) return;
 
         const all = state.liveLobbies || [];
-        const filtered = filterLobbies(all);
+        const filtered = filterLobbies(all).sort((a, b) => {
+          // Priority: ERVS/FC first -> Meta RL 126-150 (bracket 5) -> higher players -> freshest
+          const eDiff = (b.is_ervs ? 1 : 0) - (a.is_ervs ? 1 : 0);
+          if (eDiff !== 0) return eDiff;
+          const aMeta = (a.rl_bracket === 5 || (a.host_rl >= 125 && a.host_rl <= 150)) ? 1 : 0;
+          const bMeta = (b.rl_bracket === 5 || (b.host_rl >= 125 && b.host_rl <= 150)) ? 1 : 0;
+          if (bMeta !== aMeta) return bMeta - aMeta;
+          const mDiff = Number(b.member_count || 0) - Number(a.member_count || 0);
+          if (mDiff !== 0) return mDiff;
+          return Number(b.last_seen_at || 0) - Number(a.last_seen_at || 0);
+        });
+        const bridgePill = document.getElementById("lbBridgePill");
+        if (bridgePill) {
+          if (state.bridge.connected) {
+            bridgePill.className = "bridge-pill on";
+            const rlTxt = state.bridge.rl > 0 ? `RL ${state.bridge.rl}` : "READY";
+            const stTxt = state.bridge.searching ? "SEARCHING" : (state.bridge.in_lobby ? "IN LOBBY" : (state.bridge.can_invade ? "INVADE READY" : "LOADING"));
+            bridgePill.innerHTML = `<span class="bridge-dot"></span>GAME CONNECTED · ${rlTxt} · ${stTxt}`;
+          } else {
+            bridgePill.className = "bridge-pill";
+            bridgePill.innerHTML = `<span class="bridge-dot"></span>GAME BRIDGE OFFLINE (127.0.0.1)`;
+          }
+        }
         const ervsCnt = all.filter(x => x.is_ervs).length;
         const modlessCnt = all.length - ervsCnt;
         const fcCnt = all.filter(x => x.is_fight_club).length;
@@ -2120,7 +2269,11 @@
           // Ping / Region display
           const est = estimateLobbyPingMs(lb, f.region);
           let pingHtml = `<span class="mute">WORLDWIDE</span>`;
-          if (est.kind === "pop" && est.ms != null) {
+          if (est.kind === "local_sdr" && est.ms != null) {
+            const cls = est.ms <= 75 ? "ping-good" : (est.ms <= 145 ? "ping-mid" : "ping-bad");
+            const popLabel = lb.pop_code ? `LIVE SDR · ${lb.pop_code.toUpperCase()}` : "LIVE SDR";
+            pingHtml = `<span class="${cls}">${est.ms} ms</span><div class="mono mute" style="font-size:10px">${esc(popLabel)}</div>`;
+          } else if (est.kind === "pop" && est.ms != null) {
             const cls = est.ms <= 75 ? "ping-good" : (est.ms <= 145 ? "ping-mid" : "ping-bad");
             const popLabel = lb.pop_code ? `${lb.region_tag} (${lb.pop_code.toUpperCase()})` : lb.region_tag;
             pingHtml = `<span class="${cls}">~${est.ms} ms</span><div class="mono mute" style="font-size:10px">${esc(popLabel)}</div>`;
@@ -2129,6 +2282,13 @@
             const cls = b.estMs == null ? "mute" : (b.estMs <= 60 ? "ping-good" : (b.estMs <= 110 ? "ping-mid" : "ping-bad"));
             pingHtml = `<span class="${cls}">${b.label}</span>${b.estMs ? `<div class="mono mute" style="font-size:10px">est. ~${b.estMs} ms</div>` : ""}`;
           }
+
+          const canClickInvade = state.bridge.connected && state.bridge.can_invade && mem < maxM;
+          const invadeTip = !state.bridge.connected
+            ? "Launch Elden Ring with ERVS v1.5.2+ to 1-click invade"
+            : (mem >= maxM ? "Lobby is currently full"
+              : (!state.bridge.can_invade ? "Return to your own world (idle) to start invade"
+                : "1-click invade this public Seamless/ERVS lobby directly in-game"));
 
           return `
             <tr>
@@ -2145,11 +2305,21 @@
               </td>
               <td class="mono">${pingHtml}</td>
               <td class="mono" style="white-space:nowrap">
-                <div class="mute" style="font-size:10px;margin-bottom:3px">${fmtAgoSec(lb.last_seen_at)}</div>
-                <button class="btn lb-copy-btn" data-lid="${esc(lb.lobby_id)}" style="padding:2px 6px;font-size:10px">COPY ID</button>
+                <div class="mute" style="font-size:10px;margin-bottom:4px">${fmtAgoSec(lb.last_seen_at)}</div>
+                <div style="display:flex;gap:4px;align-items:center">
+                  <button class="btn btn-invade lb-invade-btn" data-lid="${esc(lb.lobby_id)}" ${canClickInvade ? "" : "disabled"} title="${esc(invadeTip)}">INVADE</button>
+                  <button class="btn lb-copy-btn" data-lid="${esc(lb.lobby_id)}" style="padding:3px 6px;font-size:10px">ID</button>
+                </div>
               </td>
             </tr>`;
         }).join("");
+
+        tbody.querySelectorAll(".lb-invade-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const lid = btn.dataset.lid || "";
+            if (lid) triggerBridgeInvade(lid, btn);
+          });
+        });
 
         tbody.querySelectorAll(".lb-copy-btn").forEach(btn => {
           btn.addEventListener("click", () => {
@@ -2176,8 +2346,9 @@
         state.lobbiesTimer = setInterval(async () => {
           if (state.route !== "lobbies") { stopLobbiesAutoRefresh(); return; }
           await fetchLobbiesOnly();
+          await pollLocalBridge();
           renderLobbiesTableContent();
-        }, 15000);
+        }, 12000);
       }
 
       function renderLobbies() {
@@ -2187,7 +2358,10 @@
           <div class="panel">
             <div class="panel-head">
               <span>PUBLIC SEAMLESS &amp; ERVS LOBBY BROWSER</span>
-              <span class="mute" id="lbCount">--</span>
+              <span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <span class="bridge-pill" id="lbBridgePill"><span class="bridge-dot"></span>CHECKING GAME BRIDGE...</span>
+                <span class="mute" id="lbCount">--</span>
+              </span>
             </div>
             <div class="toolbar">
               <select id="lbType" title="Lobby Type">
@@ -2324,11 +2498,13 @@
         });
         document.getElementById("lbRefreshNow").addEventListener("click", async () => {
           await fetchLobbiesOnly();
+          await pollLocalBridge();
           renderLobbiesTableContent();
           toast("LOBBIES UPDATED");
         });
 
         renderLobbiesTableContent();
+        pollLocalBridge().then(() => { if (state.route === "lobbies") renderLobbiesTableContent(); });
         startLobbiesAutoRefresh();
       }
 
