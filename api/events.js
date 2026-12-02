@@ -68,12 +68,12 @@ export default async function handler(req, res) {
     }
   }
 
-  // GET: Active Seamless & ERVS public lobbies (seen in last 95 seconds)
+  // GET: Active Seamless & ERVS public lobbies (seen in last 160 seconds across sharded scans)
   if (req.method === 'GET' && action === 'get_lobbies') {
     res.setHeader('Cache-Control', 's-maxage=5, stale-while-revalidate=15');
     try {
       const now = Date.now();
-      const cutoff = now - 95000;
+      const cutoff = now - 160000;
       const { data: lobbies, error } = await supabase
         .from('live_lobbies')
         .select('lobby_id, is_ervs, is_fight_club, host_steam_id, host_name, host_rl, rl_bracket, weapon_tier, is_dlc, map_id, zone_name, member_count, max_members, members, ping_loc, pop_code, region_tag, distance_bucket, custom_flags, source, first_seen_at, last_seen_at')
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
         .order('is_fight_club', { ascending: false })
         .order('member_count', { ascending: false })
         .order('last_seen_at', { ascending: false })
-        .limit(200);
+        .limit(400);
       if (error) throw error;
       return res.status(200).json({ lobbies: lobbies || [], server_time: now });
     } catch (e) {
