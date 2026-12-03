@@ -10,11 +10,19 @@ export const config = {
   },
 };
 
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const ba = Buffer.from(a, 'utf8');
+  const bb = Buffer.from(b, 'utf8');
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
 function verifySignature(payload, signature) {
   if (!HMAC_SECRET || !signature) return false;
   const canonical = `${payload.key}|${payload.steam_id}|${payload.hwid}`;
   const serverSig = crypto.createHmac('sha256', HMAC_SECRET).update(canonical).digest('hex');
-  return serverSig === signature;
+  return safeEqual(serverSig, String(signature));
 }
 
 export default async function handler(req, res) {
@@ -40,10 +48,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Check Bans
-    const { data: bans } = await supabase.from('bans').select('value').in('value', [steam_id, hwid]);
-    if (bans && bans.length > 0) {
-      return res.status(403).json({ valid: false, reason: 'banned', message: 'This hardware or account has been PERMANENTLY BANNED from the mod.' });
+    // Check Bans (respect optional expires_at for temporary bans)
+    const { data: bans } = await supabase.from('bans').select('value, expires_at').in('value', [steam_id, hwid]);
+    const activeBans = (bans || []).filter(b => !b.expires_at || new Date(b.expires_at) > new Date());
+    if (activeBans.length > 0) {
+      return res.status(403).json({ valid: false, reason: 'banned', message: 'This hardware or account has been BANNED from the mod.' });
     }
 
     // Check License
@@ -58,9 +67,11 @@ export default async function handler(req, res) {
 
     const now = new Date();
 
+    let expiresInitialized = false;
     if (!license.expires_at) {
       const expiresDate = new Date(now.getTime() + license.duration_days * 24 * 60 * 60 * 1000);
       license.expires_at = expiresDate.toISOString();
+      expiresInitialized = true;
     }
 
     const expiresAt = new Date(license.expires_at);
@@ -88,12 +99,16 @@ export default async function handler(req, res) {
       updated = true;
     }
 
-    if (updated || !license.expires_at) { // if expires_at was just set or arrays updated
-      await supabase.from('licenses').update({
+    if (updated || expiresInitialized) {
+      const { error: updErr } = await supabase.from('licenses').update({
          expires_at: license.expires_at,
          accounts: accounts,
          devices: devices
       }).eq('key', key);
+      if (updErr) {
+        console.error('[LICENSE] Update error:', updErr);
+        return res.status(500).json({ valid: false, reason: 'server_error', message: 'Could not save license activation.' });
+      }
     }
 
     const daysRemaining = Math.floor((expiresAt - now) / (1000 * 60 * 60 * 24));

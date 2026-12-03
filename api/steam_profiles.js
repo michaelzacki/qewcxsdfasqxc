@@ -20,6 +20,14 @@ function decodeXmlEntities(str) {
   if (!str) return '';
   return str
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    })
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -166,17 +174,21 @@ async function persistToSupabaseCache(profiles) {
   const entries = Object.entries(profiles);
   if (entries.length === 0) return;
   const now = Date.now();
+  const CHUNK = 10;
   try {
-    await Promise.all(entries.map(([sid, prof]) =>
-      supabase
-        .from('players')
-        .update({
-          steam_name: prof.persona_name || null,
-          steam_avatar: prof.avatar_medium || prof.avatar || null,
-          steam_profile_updated_at: now
-        })
-        .eq('steam_id', sid)
-    ));
+    for (let i = 0; i < entries.length; i += CHUNK) {
+      const slice = entries.slice(i, i + CHUNK);
+      await Promise.all(slice.map(([sid, prof]) =>
+        supabase
+          .from('players')
+          .update({
+            steam_name: prof.persona_name || null,
+            steam_avatar: prof.avatar_medium || prof.avatar || null,
+            steam_profile_updated_at: now
+          })
+          .eq('steam_id', sid)
+      ));
+    }
   } catch {
     // Non-fatal
   }
@@ -191,7 +203,7 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const url = new URL(req.url, `http://${req.headers.host}`);
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const rawIds = (url.searchParams.get('ids') || '').trim();
     if (!rawIds) {
       res.setHeader('Cache-Control', 'no-store');
@@ -248,17 +260,28 @@ export default async function handler(req, res) {
       }
 
       // Fall back to stale DB cache for any ID that Steam temporarily rate-limited
+      let usedStaleFallback = false;
       for (const sid of staleOrMissing) {
         if (!finalProfiles[sid] && dbCache[sid]) {
           const { _updated_at, ...clean } = dbCache[sid];
           finalProfiles[sid] = clean;
+          usedStaleFallback = true;
         }
       }
+
+      const resolvedCount = Object.keys(finalProfiles).length;
+      if (resolvedCount === 0) {
+        res.setHeader('Cache-Control', 'no-store');
+      } else if (usedStaleFallback || resolvedCount < ids.length) {
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      } else {
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+      }
+      return res.status(200).json({ source, profiles: finalProfiles });
     }
 
     const resolvedCount = Object.keys(finalProfiles).length;
     if (resolvedCount === 0) {
-      // CRITICAL: Never let Vercel Edge CDN cache an empty rate-limited failure!
       res.setHeader('Cache-Control', 'no-store');
     } else if (resolvedCount < ids.length) {
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');

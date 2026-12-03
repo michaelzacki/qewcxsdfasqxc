@@ -8,6 +8,32 @@ const JSONBigString = JSONBig({ storeAsString: true });
 const CURRENT_SERVER_VERSION = "1.5.0";
 const SECRET_API_KEY = process.env.API_SECRET_KEY;
 const HMAC_SECRET = process.env.HMAC_SECRET_KEY;
+const MAX_BODY_BYTES = 256 * 1024; // 256 KB DoS protection
+
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const ba = Buffer.from(a, 'utf8');
+  const bb = Buffer.from(b, 'utf8');
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+async function fetchAllPlayersPaginated() {
+  const all = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('players')
+      .select('steam_id, name, steam_name, steam_avatar, kills, deaths, assists, damage_dealt, damage_taken, phantom_hits, sessions, mmr, rank, level, is_mod_user, weapons, armors, talismans, stats, damage_breakdown, role_stats, equipment_usage, permanent_rewards, active_effect, active_badge, host_color, invader_color, last_request_time, last_location, telemetry')
+      .order('mmr', { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
 
 export const config = {
   api: {
@@ -18,7 +44,15 @@ export const config = {
 async function getRawBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
-    req.on('data', chunk => body += chunk.toString());
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        req.destroy();
+        return reject(new Error('PAYLOAD_TOO_LARGE'));
+      }
+      body += chunk.toString();
+    });
     req.on('end', () => resolve(body));
     req.on('error', reject);
   });
@@ -30,17 +64,27 @@ let lastSeasonFetch = 0;
 
 async function getCurrentSeasonCached() {
   const now = Date.now();
-  if (cachedSeason && (now - lastSeasonFetch < 60000)) {
+  if (cachedSeason && (now - lastSeasonFetch < 30000)) {
     return cachedSeason;
   }
-  const { data, error } = await supabase.from('seasons').select('*').eq('status', 'active').order('season_id', { ascending: false }).limit(1).single();
-  let currentSeason = null;
-  if (!data || error) {
+  const { data, error } = await supabase
+    .from('seasons')
+    .select('*')
+    .eq('status', 'active')
+    .order('season_id', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    if (cachedSeason) return cachedSeason;
+    throw error;
+  }
+
+  let currentSeason = data;
+  if (!currentSeason) {
     const endDate = new Date(now + 30 * 24 * 60 * 60 * 1000);
     currentSeason = { season_id: 1, start_time: now, end_time: endDate.getTime(), status: "active" };
     await supabase.from('seasons').insert(currentSeason);
-  } else {
-    currentSeason = data;
   }
   cachedSeason = currentSeason;
   lastSeasonFetch = now;
@@ -67,7 +111,7 @@ function verifySignature(playerId, data, modVersion, clientSig) {
     .update(canonical)
     .digest('hex');
 
-  return serverSig === clientSig;
+  return safeEqual(serverSig, String(clientSig));
 }
 
 export default async function handler(req, res) {
@@ -108,7 +152,8 @@ export default async function handler(req, res) {
         let pending_items = [];
 
         if (steamId) {
-          const { data: myData } = await supabase.from('players').select('permanent_rewards, pending_items').eq('steam_id', steamId).single();
+          res.setHeader('Cache-Control', 'no-store');
+          const { data: myData } = await supabase.from('players').select('permanent_rewards, pending_items').eq('steam_id', steamId).maybeSingle();
           if (myData) {
             permanent_rewards = myData.permanent_rewards || [];
             pending_items = myData.pending_items || [];
@@ -134,9 +179,9 @@ export default async function handler(req, res) {
     }
 
     if (action === 'past_season') {
-      const seasonIdStr = url.searchParams.get('season_id');
-      if (!seasonIdStr) return res.status(400).json({ error: 'season_id required' });
-      const { data: pastData } = await supabase.from('past_seasons').select('leaderboard').eq('season_id', parseInt(seasonIdStr)).maybeSingle();
+      const seasonIdNum = Number(url.searchParams.get('season_id'));
+      if (!Number.isInteger(seasonIdNum) || seasonIdNum <= 0) return res.status(400).json({ error: 'valid season_id required' });
+      const { data: pastData } = await supabase.from('past_seasons').select('leaderboard').eq('season_id', seasonIdNum).maybeSingle();
 
       let returnObj = {};
       if (pastData && pastData.leaderboard) {
@@ -153,7 +198,10 @@ export default async function handler(req, res) {
         const weekStart = url.searchParams.get('week_start');
         const view = weekly ? 'v_weapon_tierlist_weekly' : 'v_weapon_tierlist';
         let q = supabase.from(view).select('*').limit(100);
-        if (seasonId) q = q.eq('season_id', parseInt(seasonId));
+        if (seasonId) {
+          const sid = Number(seasonId);
+          if (Number.isInteger(sid) && sid > 0) q = q.eq('season_id', sid);
+        }
         if (weekly && weekStart) q = q.eq('week_start', weekStart);
         const { data, error } = await q;
         if (error) throw error;
@@ -220,12 +268,12 @@ export default async function handler(req, res) {
     }
 
     try {
-      const { data: players, error } = await supabase.from('players').select('*');
-      if (error) throw error;
+      const players = await fetchAllPlayersPaginated();
       const globals = {};
       players.forEach(p => { globals[`steam:${p.steam_id}`] = p; });
       return res.status(200).json(globals);
     } catch (error) {
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(500).json({ error: 'Read error' });
     }
   }
@@ -233,7 +281,7 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     const clientApiKey = req.headers['x-api-key'];
 
-    if (!clientApiKey || clientApiKey.trim() !== SECRET_API_KEY) {
+    if (!clientApiKey || !SECRET_API_KEY || !safeEqual(clientApiKey.trim(), SECRET_API_KEY)) {
       return res.status(401).json({ error: 'UNAUTHORIZED', message: '31' });
     }
 
@@ -247,13 +295,15 @@ export default async function handler(req, res) {
       const rawBody = await getRawBody(req);
       body = JSONBigString.parse(rawBody);
     } catch (e) {
+      if (e.message === 'PAYLOAD_TOO_LARGE') return res.status(413).json({ error: 'Payload too large' });
       return res.status(400).json({ error: 'Invalid JSON body' });
     }
 
-    const { player_id: raw_player_id, data, mod_version, signature, season_id } = body;
-    const player_id = String(raw_player_id);
-
-    if (!player_id) return res.status(400).json({ error: 'player_id needed' });
+    const { player_id: raw_player_id, data, mod_version, signature, season_id } = body || {};
+    if (raw_player_id === undefined || raw_player_id === null || String(raw_player_id).trim() === '') {
+      return res.status(400).json({ error: 'player_id needed' });
+    }
+    const player_id = String(raw_player_id).trim();
 
     if (!mod_version || mod_version !== CURRENT_SERVER_VERSION) {
       return res.status(403).json({ error: 'OUTDATED_CLIENT', message: `Force update required.` });
