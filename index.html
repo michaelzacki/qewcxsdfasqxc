@@ -482,7 +482,15 @@
       font-family: var(--mono);
       font-weight: 700;
       text-align: center;
-      width: 44px;
+      width: 48px;
+    }
+
+    .tier-SSS {
+      background: linear-gradient(135deg, #ff2e97 0%, #c81d77 100%);
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      box-shadow: inset 0 0 8px rgba(255, 160, 215, 0.45);
+      letter-spacing: 0.04em;
     }
 
     .tier-S {
@@ -503,6 +511,31 @@
     .tier-C {
       background: #121212;
       color: #777777;
+    }
+
+    .tier-D {
+      background: #0d0d0d;
+      color: #554444;
+    }
+
+    .tag-offmeta {
+      background: #0d2b30;
+      color: #5ce1e6;
+      border-color: #1f6b75;
+    }
+
+    thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    thead th.sortable:hover {
+      color: var(--text);
+      background: #1b1b1b;
+    }
+
+    thead th.sort-active {
+      color: var(--text);
     }
 
     .toast {
@@ -753,6 +786,39 @@
         800: "Magic", 900: "Cold", 1000: "Poison", 1100: "Blood", 1200: "Occult"
       };
 
+      const SPELL_LOOKUP = { "4000": "Glintstone Pebble", "4001": "Great Glintstone Shard", "4010": "Swift Glintstone Shard", "4020": "Glintstone Cometshard", "4021": "Comet", "4030": "Shard Spiral", "4040": "Glintstone Stars", "4050": "Star Shower", "4060": "Crystal Barrage", "4070": "Glintstone Arc", "4080": "Cannon of Haima", "4090": "Crystal Burst", "4100": "Shatter Earth", "4110": "Rock Blaster", "4120": "Gavel of Haima", "4130": "Terra Magica", "4140": "Starlight", "4200": "Comet Azur", "4210": "Founding Rain of Stars", "4220": "Stars of Ruin", "4300": "Glintblade Phalanx", "4301": "Carian Phalanx", "4302": "Greatblade Phalanx", "4360": "Rennala's Full Moon", "4361": "Ranni's Dark Moon", "4370": "Magic Downpour", "4380": "Loretta's Greatbow", "4381": "Loretta's Mastery", "4390": "Magic Glintblade", "4400": "Glintstone Icecrag", "4410": "Zamor Ice Storm", "4420": "Freezing Mist", "4430": "Carian Greatsword", "4431": "Adula's Moonblade", "4440": "Carian Slicer", "4450": "Carian Piercer", "4460": "Scholar's Armament", "4470": "Scholar's Shield", "4480": "Lucidity", "4490": "Frozen Armament", "4500": "Shattering Crystal", "4510": "Crystal Release", "4520": "Crystal Torrent", "4600": "Ambush Shard", "4610": "Night Shard", "4620": "Night Comet", "4630": "Thops's Barrier", "4640": "Carian Retaliation", "4650": "Eternal Darkness", "4660": "Unseen Blade", "4670": "Unseen Form", "4700": "Meteorite", "4701": "Meteorite of Astel", "4710": "Rock Sling", "4720": "Gravity Well", "4721": "Collapsing Stars", "4800": "Magma Shot", "4810": "Gelmir's Fury", "4820": "Roiling Magma", "4830": "Rykard's Rancor", "4900": "Briars of Sin", "4910": "Briars of Punishment", "5000": "Rancorcall", "5001": "Ancient Death Rancor", "5010": "Explosive Ghostflame", "5020": "Fia's Mist", "5030": "Tibia's Summons", "5040": "Death Lightning", "5100": "Oracle Bubbles", "5110": "Great Oracular Bubble", "6000": "Catch Flame", "6001": "O, Flame!", "6010": "Flame Sling", "6020": "Flame, Fall Upon Them", "6030": "Whirl, O Flame!", "6040": "Flame, Cleanse Me", "6050": "Flame, Grant Me Strength", "6060": "Flame, Protect Me", "6100": "Giantsflame Take Thee", "6110": "Flame of the Fell God", "6120": "Burn, O Flame!", "6210": "Black Flame", "6220": "Surge, O Flame!", "6230": "Scouring Black Flame", "6240": "Black Flame Ritual", "6250": "Black Flame Blade", "6260": "Black Flame's Protection", "6270": "Noble Presence", "6300": "Bloodflame Talons", "6310": "Bloodboon", "6320": "Bloodflame Blade", "6330": "Barrier of Gold", "6340": "Protection of the Erdtree", "6400": "Rejection", "6410": "Wrath of Gold", "6420": "Urgent Heal", "6421": "Heal", "6422": "Great Heal", "6423": "Lord's Heal", "6424": "Erdtree Heal", "6430": "Blessing's Boon", "6431": "Blessing of the Erdtree", "6440": "Cure Poison", "6441": "Lord's Aid", "6450": "Flame Fortification", "6460": "Magic Fortification", "6470": "Lightning Fortification", "6480": "Divine Fortification", "6490": "Lord's Divine Fortification", "6500": "Night Maiden's Mist", "6510": "Assassin's Approach", "6520": "Shadow Bait", "6530": "Darkness", "6600": "Golden Vow", "6700": "Discus of Light", "6701": "Triple Rings of Light", "6710": "Radagon's Rings of Light", "6720": "Elden Stars", "6730": "Law of Regression", "6740": "Immutable Shield", "6750": "Litany of Proper Death", "6760": "Law of Causality", "6770": "Order's Blade", "6780": "Order Healing", "6800": "Bestial Sling", "6810": "Stone of Gurranq", "6820": "Beast Claw", "6830": "Gurranq's Beast Claw", "6840": "Bestial Vitality", "6850": "Bestial Constitution", "6900": "Lightning Spear", "6910": "Ancient Dragons' Lightning Strike", "6920": "Lightning Strike", "6921": "Frozen Lightning Spear", "6930": "Honed Bolt", "6940": "Ancient Dragons' Lightning Spear", "6941": "Fortissax's Lightning Spear", "6950": "Lansseax's Glaive", "6960": "Electrify Armament", "6970": "Vyke's Dragonbolt", "6971": "Dragonbolt Blessing", "7000": "Dragonfire", "7001": "Agheel's Flame", "7010": "Magma Breath", "7011": "Theodorix's Magma", "7020": "Dragonice", "7021": "Borealis's Mist", "7030": "Rotten Breath", "7031": "Ekzykes's Decay", "7040": "Glintstone Breath", "7041": "Smarag's Glintstone Breath", "7050": "Placidusax's Ruin", "7060": "Dragonclaw", "7080": "Dragonmaw", "7090": "Greyoll's Roar", "7200": "Pest Threads", "7210": "Swarm of Flies", "7220": "Poison Mist", "7230": "Poison Armament", "7240": "Scarlet Aeonia", "7300": "Inescapable Frenzy", "7310": "The Flame of Frenzy", "7311": "Unendurable Frenzy", "7320": "Frenzied Burst", "7330": "Howl of Shabriri", "7500": "Aspects of the Crucible: Tail", "7510": "Aspects of the Crucible: Horns", "7520": "Aspects of the Crucible: Breath", "7530": "Black Blade", "7900": "Fire's Deadly Sin", "7903": "Golden Lightning Fortification", "2004300": "Miriam's Vanishing", "2004310": "Glintblade Trio", "2004320": "Rellana's Twin Moons", "2004500": "Glintstone Nail", "2004510": "Glintstone Nails", "2004700": "Blades of Stone", "2004710": "Gravitational Missile", "2004900": "Mantle of Thorns", "2004910": "Impenetrable Thorns", "2005000": "Rings of Spectral Light", "2006200": "Vortex of Putrescence", "2006210": "Mass of Putrescence", "2006300": "Furious Blade of Ansbach", "2006400": "Heal from Afar", "2006650": "Aspects of the Crucible: Thorns", "2006660": "Aspects of the Crucible: Bloom", "2006670": "Minor Erdtree", "2006680": "Land of Shadow", "2006690": "Wrath from Afar", "2006700": "Light of Miquella", "2006710": "Multilayered Ring of Light", "2006800": "Roar of Rugalea", "2006900": "Knight's Lightning Spear", "2006910": "Dragonbolt of Florissax", "2006920": "Electrocharge", "2007000": "Bayle's Tyranny", "2007010": "Bayle's Flame Lightning", "2007020": "Ghostflame Breath", "2007200": "Rotten Butterflies", "2007210": "Pest-Thread Spears", "2007300": "Midra's Flame of Frenzy", "2007410": "Fleeting Microcosm", "2007420": "Cherishing Fingers", "2007600": "Watchful Spirit", "2007700": "Golden Arcs", "2007710": "Giant Golden Arc", "2007720": "Spira", "2007730": "Divine Beast Tornado", "2007740": "Divine Bird Feathers", "2007800": "Fire Serpent", "2007810": "Rain of Fire", "2007820": "Messmer's Orb" };
+
+      function resolveSpellByIdOrP40(raw) {
+        const n = Number(raw || 0);
+        if (!Number.isFinite(n) || n <= 0) return null;
+        if (SPELL_LOOKUP[n]) return SPELL_LOOKUP[n];
+        if (n >= 40000 && n <= 79999) {
+          const d10 = Math.floor(n / 10);
+          if (SPELL_LOOKUP[d10]) return SPELL_LOOKUP[d10];
+          const d100 = Math.floor(n / 100) * 10;
+          if (SPELL_LOOKUP[d100]) return SPELL_LOOKUP[d100];
+          if (SPELL_LOOKUP[d10 - 1]) return SPELL_LOOKUP[d10 - 1];
+        }
+        if (n >= 210400000 && n <= 210799999) {
+          const dlc = 2000000 + Math.floor((n - 210000000) / 100);
+          if (SPELL_LOOKUP[dlc]) return SPELL_LOOKUP[dlc];
+          const dlc10 = Math.floor(dlc / 10) * 10;
+          if (SPELL_LOOKUP[dlc10]) return SPELL_LOOKUP[dlc10];
+          if (SPELL_LOOKUP[dlc - 1]) return SPELL_LOOKUP[dlc - 1];
+        }
+        return null;
+      }
+
+      function resolveDisplayWeaponOrSpell(rawName) {
+        const s = String(rawName || "").trim();
+        const m = s.match(/^Spell\s*#(\d+)$/i);
+        if (m) {
+          const resolved = resolveSpellByIdOrP40(Number(m[1]));
+          if (resolved) return resolved;
+        }
+        return s || "-";
+      }
+
       const state = {
         route: "leaderboard",
         param: "",
@@ -807,6 +873,9 @@
         metaSeason: "current",
         metaSearch: "",
         metaAffinity: "all",
+        metaOffMetaOnly: false,
+        metaSortKey: "score",    // score | name | affinity | players | kills | deaths | assists | kd | damage | dpm | active
+        metaSortDir: -1,         // -1 = DESC (default highest first), 1 = ASC
         setupRole: "all",
         setupSeason: "current",
         seasonalCache: {},
@@ -882,6 +951,9 @@
         if (cat === "talisman") {
           const s = id & 0x0FFFFFFF;
           return state.itemLookup.talismans[s] || `Talisman #${s}`;
+        }
+        if (cat === "spell" || cat === "spells") {
+          return resolveSpellByIdOrP40(id) || `Spell #${id}`;
         }
         return `#${id}`;
       }
@@ -1575,13 +1647,128 @@
         document.getElementById("btnCopySid").addEventListener("click", () => copyText(p.steam_id, "STEAMID COPIED"));
       }
 
-      function computeTier(idx, total) {
-        if (total <= 1) return "S";
-        const pct = idx / total;
-        if (pct < 0.15) return "S";
-        if (pct < 0.40) return "A";
-        if (pct < 0.75) return "B";
-        return "C";
+      // --- MATHEMATICAL META TIERLIST ENGINE (Bayesian KDA + DPM + KPM10 + Adoption + Volume + SSS Outlier + OFF-META) ---
+      function medianOf(arr) {
+        if (!arr.length) return 0;
+        const s = arr.slice().sort((a, b) => a - b);
+        const mid = Math.floor(s.length / 2);
+        return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+      }
+
+      function scoreMetaDataset(rawList, catSingle) {
+        if (!Array.isArray(rawList) || rawList.length === 0) return [];
+
+        const pre = rawList.map(r => {
+          const players = Math.max(Number(r.unique_players || 0), 0);
+          const kills = Math.max(Number(r.total_kills || 0), 0);
+          const deaths = Math.max(Number(r.total_deaths || 0), 0);
+          const assists = Math.max(Number(r.total_assists || 0), 0);
+          const damage = Math.max(Number(r.total_damage || 0), 0);
+          const activeSec = Math.max(Number(r.total_active_seconds || 0), 0);
+          const activeMin = activeSec / 60;
+          const effKills = kills + 0.35 * assists;
+          const rawKd = kills / Math.max(deaths, 1);
+          const rawKda = effKills / Math.max(deaths, 1);
+          // Smooth DPM ramp below 60s active time so 0s swap kills cannot produce infinite DPM
+          const timeRamp = Math.min(1, activeSec / 60);
+          const dpm = (damage / Math.max(activeMin, 1.5)) * timeRamp;
+          const kpm10 = (effKills / (activeMin + 1.5)) * 10;
+
+          let dispName = r.item_name || "";
+          if (/^Spell\s*#(\d+)$/i.test(dispName.trim())) {
+            dispName = resolveDisplayWeaponOrSpell(dispName);
+          } else if (!dispName || /^(Weapon|Armor|Talisman|Spell)\s+#?\d+$/i.test(dispName.trim())) {
+            dispName = resolveName(catSingle, r.base_item_id, catSingle === "weapon" ? Number(r.affinity || 0) : null);
+          }
+
+          return {
+            ...r,
+            _name: dispName || `#${r.base_item_id}`,
+            _affName: AFFINITIES[Number(r.affinity || 0)] || "Standard",
+            _players: players,
+            _kills: kills,
+            _deaths: deaths,
+            _assists: assists,
+            _damage: damage,
+            _activeSec: activeSec,
+            _effKills: effKills,
+            _rawKd: rawKd,
+            _rawKda: rawKda,
+            _dpm: dpm,
+            _kpm10: kpm10
+          };
+        });
+
+        const activePool = pre.filter(x => (x._kills + x._deaths) >= 1);
+        const medKda = Math.max(0.8, medianOf(activePool.map(x => Math.min(x._rawKda, 12))) || 1.5);
+        const medDpm = Math.max(500, medianOf(activePool.filter(x => x._dpm > 0).map(x => x._dpm)) || 1500);
+        const medActiveSec = Math.max(300, medianOf(activePool.filter(x => x._activeSec > 0).map(x => x._activeSec)) || 900);
+        const maxPlayers = Math.max(1, ...pre.map(x => x._players));
+
+        // Bayesian smoothed KDA (m = 5 prior encounters toward pool median)
+        const PRIOR_M = 5;
+        for (const x of pre) {
+          x._adjKda = (x._effKills + PRIOR_M * medKda) / (x._deaths + PRIOR_M);
+        }
+
+        const maxLogKda = Math.max(0.5, ...pre.map(x => Math.log1p(x._adjKda)));
+        const maxLogDpm = Math.max(1.0, ...pre.map(x => Math.log1p(x._dpm)));
+        const maxLogKpm = Math.max(0.5, ...pre.map(x => Math.log1p(x._kpm10)));
+        const maxLogPl = Math.max(0.5, Math.log2(1 + maxPlayers));
+        const maxLogDmg = Math.max(1.0, ...pre.map(x => Math.log10(1 + x._damage)));
+        const maxLogSec = Math.max(1.0, ...pre.map(x => Math.log10(1 + x._activeSec)));
+
+        for (const x of pre) {
+          const nKda = Math.log1p(x._adjKda) / maxLogKda;
+          const nDpm = Math.log1p(x._dpm) / maxLogDpm;
+          const nKpm = Math.log1p(x._kpm10) / maxLogKpm;
+          const nAdp = Math.log2(1 + x._players) / maxLogPl;
+          const nVol = 0.60 * (Math.log10(1 + x._damage) / maxLogDmg) +
+            0.40 * (Math.log10(1 + x._activeSec) / maxLogSec);
+
+          const rawComposite = 0.30 * nKda + 0.20 * nDpm + 0.20 * nKpm + 0.20 * nAdp + 0.10 * nVol;
+
+          // Sample confidence factor: prevents 1-kill / 0s / 1-player flukes from inflating
+          const engagements = x._kills + x._deaths;
+          const engConf = engagements / (engagements + 6);
+          const plConf = 0.65 + 0.35 * Math.min(1, x._players / 3);
+          const conf = engConf * plConf;
+
+          x._conf = conf;
+          x._score = Math.max(0, Math.min(100, Number((rawComposite * (0.30 + 0.70 * conf) * 100).toFixed(1))));
+        }
+
+        // Compute mean & stdDev across combat-active items for SSS outlier Z-score
+        const scores = pre.filter(x => (x._kills + x._deaths) >= 1).map(x => x._score);
+        const meanScore = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length) : 50;
+        const variance = scores.length
+          ? (scores.reduce((a, b) => a + Math.pow(b - meanScore, 2), 0) / scores.length)
+          : 100;
+        const stdScore = Math.max(Math.sqrt(variance), 8);
+
+        const offMetaMaxPlayers = Math.max(1, Math.floor(maxPlayers * 0.35));
+
+        for (const x of pre) {
+          const z = (x._score - meanScore) / stdScore;
+          x._z = z;
+
+          // Tier boundaries (SSS strictly reserved for statistical anomalies!)
+          const canBeSSS = x._score >= 85 && z >= 1.80 && x._kills >= 15 && (x._players >= 2 || x._kills >= 40);
+          if (canBeSSS) x._tier = "SSS";
+          else if (x._score >= 70 && (x._kills + x._deaths) >= 5) x._tier = "S";
+          else if (x._score >= 54) x._tier = "A";
+          else if (x._score >= 38) x._tier = "B";
+          else if (x._score >= 22) x._tier = "C";
+          else x._tier = "D";
+
+          // OFF-META (Rising / Sleeper pick): low player adoption & modest playtime, yet high efficiency!
+          x._isOffMeta = (x._kills >= 3) &&
+            (x._players <= offMetaMaxPlayers) &&
+            (x._activeSec < Math.max(medActiveSec * 1.35, 2400)) &&
+            (x._adjKda >= medKda * 1.25 || x._dpm >= medDpm * 1.30);
+        }
+
+        return pre;
       }
 
       function buildSnapshotFallbackMeta(cat) {
@@ -1644,12 +1831,45 @@
           isFallback = true;
         }
 
+        const catSingle = state.metaTab === "weapons" ? "weapon" : (state.metaTab === "armors" ? "armor" : (state.metaTab === "talismans" ? "talisman" : (state.metaTab === "spells" ? "spell" : state.metaTab)));
+        const scoredAll = scoreMetaDataset(raw, catSingle);
+
         const q = state.metaSearch.trim().toLowerCase();
-        const rows = raw.filter(r => {
+        const rows = scoredAll.filter(r => {
           if (state.metaTab === "weapons" && state.metaAffinity !== "all" && String(r.affinity || 0) !== state.metaAffinity) return false;
-          if (q && !(r.item_name || "").toLowerCase().includes(q)) return false;
+          if (state.metaOffMetaOnly && !r._isOffMeta) return false;
+          if (q && !(r._name || "").toLowerCase().includes(q)) return false;
           return true;
         });
+
+        // Sort by user-selected column & direction (preserving true computed Tier/Score!)
+        const sk = state.metaSortKey || "score";
+        const sd = state.metaSortDir || -1;
+        rows.sort((a, b) => {
+          if (sk === "name") return sd * a._name.localeCompare(b._name);
+          if (sk === "affinity") return sd * a._affName.localeCompare(b._affName);
+          const pick = (o) => {
+            switch (sk) {
+              case "players": return o._players;
+              case "kills": return o._kills;
+              case "deaths": return o._deaths;
+              case "assists": return o._assists;
+              case "kd": return o._rawKd;
+              case "damage": return o._damage;
+              case "dpm": return o._dpm;
+              case "active": return o._activeSec;
+              case "score":
+              default: return o._score;
+            }
+          };
+          const diff = pick(a) - pick(b);
+          if (Math.abs(diff) > 1e-9) return sd * diff;
+          return b._score - a._score;
+        });
+
+        const sortArrow = (key) => (sk === key ? (sd < 0 ? " ▼" : " ▲") : "");
+        const thCls = (key, extra = "") => `sortable ${sk === key ? "sort-active" : ""} ${extra}`.trim();
+        const offMetaCount = scoredAll.filter(x => x._isOffMeta).length;
 
         const affOpts = `<option value="all">ALL AFFINITIES</option>` +
           Object.entries(AFFINITIES).map(([k, v]) => `<option value="${k}" ${state.metaAffinity === k ? "selected" : ""}>${v.toUpperCase()}</option>`).join("");
@@ -1674,50 +1894,71 @@
             <button class="btn ${state.metaScope === "season" ? "active" : ""}" data-ms="season">ALL SEASON</button>
             <button class="btn ${state.metaScope === "weekly" ? "active" : ""}" data-ms="weekly">WEEKLY</button>
           ` : ""}
+          <button class="btn ${state.metaOffMetaOnly ? "active" : ""}" id="btnOffMetaOnly" title="Show rising low-pickrate, high-efficiency picks">OFF-META (${offMetaCount})</button>
+          <span class="mono mute" style="font-size:10px;margin-left:auto">CLICK ANY COLUMN HEADER TO SORT</span>
         </div>
         ${isFallback ? `<div class="notice">COMBAT ANALYTICS TABLE IS CURRENTLY EMPTY (WAITING FOR FIRST SYNC FROM NEW ERVS.DLL). SHOWING LIVE EQUIPPED PICK-COUNT PREVIEW FROM ${state.players.length} PLAYERS.</div>` : ""}
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th style="width:48px;text-align:center">Tier</th>
-                <th>Item</th>
-                ${state.metaTab === "weapons" ? `<th style="width:105px">Affinity</th>` : ""}
-                <th class="num">Players</th>
-                <th class="num">Kills</th>
-                <th class="num">Deaths</th>
-                <th class="num">K/D</th>
-                <th class="num">Damage</th>
-                <th class="num">Active Time</th>
+                <th class="${thCls("score")}" data-sort="score" style="width:52px;text-align:center" title="Tier (SSS = +1.8σ Outlier, S/A/B/C/D)">Tier${sortArrow("score")}</th>
+                <th class="${thCls("score", "num")}" data-sort="score" style="width:62px" title="Composite Power Score (0–100): 30% Bayesian KDA, 20% DPM, 20% KPM10, 20% Adoption, 10% Volume × Sample Confidence">Score${sortArrow("score")}</th>
+                <th class="${thCls("name")}" data-sort="name">Item${sortArrow("name")}</th>
+                ${state.metaTab === "weapons" ? `<th class="${thCls("affinity")}" data-sort="affinity" style="width:98px">Affinity${sortArrow("affinity")}</th>` : ""}
+                <th class="${thCls("players", "num")}" data-sort="players">Players${sortArrow("players")}</th>
+                <th class="${thCls("kills", "num")}" data-sort="kills">Kills${sortArrow("kills")}</th>
+                <th class="${thCls("deaths", "num")}" data-sort="deaths">Deaths${sortArrow("deaths")}</th>
+                <th class="${thCls("assists", "num")}" data-sort="assists">Ast${sortArrow("assists")}</th>
+                <th class="${thCls("kd", "num")}" data-sort="kd">K/D${sortArrow("kd")}</th>
+                <th class="${thCls("damage", "num")}" data-sort="damage">Damage${sortArrow("damage")}</th>
+                <th class="${thCls("dpm", "num")}" data-sort="dpm" title="Damage Per Active Minute (smoothed below 60s)">DPM${sortArrow("dpm")}</th>
+                <th class="${thCls("active", "num")}" data-sort="active">Active Time${sortArrow("active")}</th>
               </tr>
             </thead>
             <tbody>
-              ${rows.length === 0 ? `<tr><td colspan="9" class="empty">NO ITEMS MATCH FILTER</td></tr>` : rows.map((r, i) => {
-          const tier = computeTier(i, rows.length);
-          const catSingle = state.metaTab === "weapons" ? "weapon" : (state.metaTab === "armors" ? "armor" : (state.metaTab === "talismans" ? "talisman" : state.metaTab));
-          const dispName = (r.item_name && !/^(Weapon|Armor|Talisman)\s+#?\d+$/i.test(r.item_name.trim()))
-            ? r.item_name
-            : resolveName(catSingle, r.base_item_id, catSingle === "weapon" ? Number(r.affinity || 0) : null);
+              ${rows.length === 0 ? `<tr><td colspan="12" class="empty">NO ITEMS MATCH FILTER</td></tr>` : rows.map(r => {
+          const tip = `Score ${r._score}/100 | Z=${r._z.toFixed(2)} | AdjKDA ${r._adjKda.toFixed(2)} | DPM ${Math.round(r._dpm)} | KPM10 ${r._kpm10.toFixed(1)} | Conf ${Math.round(r._conf * 100)}%`;
           return `
                   <tr>
-                    <td class="tier-cell tier-${tier}">${tier}</td>
-                    <td><b>${esc(dispName || `#${r.base_item_id}`)}</b></td>
-                    ${state.metaTab === "weapons" ? `<td class="mono dim">${esc(AFFINITIES[Number(r.affinity || 0)] || "Standard")}</td>` : ""}
-                    <td class="num">${fmtNum(r.unique_players)}</td>
-                    <td class="num"><b>${fmtNum(r.total_kills)}</b></td>
-                    <td class="num dim">${fmtNum(r.total_deaths)}</td>
-                    <td class="num">${fmtKd(r.total_kills, r.total_deaths)}</td>
-                    <td class="num dim">${fmtNum(r.total_damage)}</td>
-                    <td class="num mute">${fmtDur(r.total_active_seconds)}</td>
+                    <td class="tier-cell tier-${r._tier}" title="${esc(tip)}">${r._tier}</td>
+                    <td class="num mono" title="${esc(tip)}"><b>${r._score.toFixed(1)}</b></td>
+                    <td>
+                      <b>${esc(r._name)}</b>
+                      ${r._isOffMeta ? ` <span class="tag tag-offmeta" title="Rising Off-Meta Pick: low pickrate & playtime with high efficiency">OFF-META</span>` : ""}
+                    </td>
+                    ${state.metaTab === "weapons" ? `<td class="mono dim">${esc(r._affName)}</td>` : ""}
+                    <td class="num">${fmtNum(r._players)}</td>
+                    <td class="num"><b>${fmtNum(r._kills)}</b></td>
+                    <td class="num dim">${fmtNum(r._deaths)}</td>
+                    <td class="num mute">${fmtNum(r._assists)}</td>
+                    <td class="num">${fmtKd(r._kills, r._deaths)}</td>
+                    <td class="num dim">${fmtNum(r._damage)}</td>
+                    <td class="num mono dim">${r._dpm > 0 ? fmtNum(Math.round(r._dpm)) : "-"}</td>
+                    <td class="num mute">${fmtDur(r._activeSec)}</td>
                   </tr>`;
         }).join("")}
             </tbody>
           </table>
         </div>
+        <div class="notice">
+          <b>POWER SCORE FORMULA:</b> Bayesian KDA (30%) + DPM (20%) + KPM10 (20%) + Multi-Player Adoption (20%) + Combat Volume (10%) weighted by sample confidence. <span class="tag tier-SSS" style="border:none">SSS</span> marks statistical outliers (Score ≥ 85 &amp; +1.8σ). <span class="tag tag-offmeta">OFF-META</span> highlights low-pickrate sleeper picks with top efficiency.
+        </div>
       </div>`;
 
         document.querySelectorAll("[data-mt]").forEach(b => b.addEventListener("click", () => { state.metaTab = b.dataset.mt; renderMetaTierlist(); }));
         document.querySelectorAll("[data-ms]").forEach(b => b.addEventListener("click", () => { state.metaScope = b.dataset.ms; renderMetaTierlist(); }));
+        document.getElementById("btnOffMetaOnly").addEventListener("click", () => { state.metaOffMetaOnly = !state.metaOffMetaOnly; renderMetaTierlist(); });
+        document.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          if (state.metaSortKey === key) {
+            state.metaSortDir = -state.metaSortDir;
+          } else {
+            state.metaSortKey = key;
+            state.metaSortDir = (key === "name" || key === "affinity") ? 1 : -1;
+          }
+          renderMetaTierlist();
+        }));
         document.getElementById("metaSearch").addEventListener("input", e => {
           state.metaSearch = e.target.value; renderMetaTierlist();
           const inp = document.getElementById("metaSearch"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
@@ -1964,7 +2205,7 @@
                       <td class="mono mute">${esc(fmtEventTime(k.created_at))}</td>
                       <td><b>${esc(k.killer_name || k.killer || "-")}</b> ${k.is_mod_user ? `<span class="tag hi">MOD</span>` : ""}</td>
                       <td class="dim">${esc(k.victim_name || k.victim || "-")}</td>
-                      <td class="mono dim">${esc(k.weapon_name || k.weapon || "-")}</td>
+                      <td class="mono dim">${esc(resolveDisplayWeaponOrSpell(k.weapon_name || k.weapon || "-"))}</td>
                     </tr>`).join("")}
             </tbody>
           </table>
